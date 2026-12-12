@@ -23,6 +23,9 @@ stdenv.mkDerivation {
     "-DFETCHCONTENT_SOURCE_DIR_WHISPERCPP=${whisper-src}"
     "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"
     "-DGGML_NATIVE=OFF"  # runs on any x86-64 CPU, not only the build machine's
+    # whisper.cpp and ggml linked in: as shared libraries they stayed in /build (never installed),
+    # so the binary pointed there and Nix refused it ("forbidden references to /build/").
+    "-DBUILD_SHARED_LIBS=OFF"
   ];
 
   installPhase = ''
