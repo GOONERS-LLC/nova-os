@@ -229,8 +229,11 @@ class Setup(Gtk.Window):
         self.welcome_next = self.buttons(box, None, "_Connect to Wi-Fi", self.welcome_next_clicked)
 
     def welcome_next_clicked(self):
-        # Nova OS on the stick: no internet needed. Without it, Setup downloads Nova OS.
-        self.go("where" if self.online or ON_STICK else "wifi")
+        # Offline, the Wi-Fi page always comes next, on the stick too: copying Nova OS needs no
+        # internet, but the network chosen here is what the installed Nova OS starts connected to
+        # (nova-os-install copies it). Skipping the page there left a new computer offline.
+        # On the stick the page has a Skip button.
+        self.go("where" if self.online else "wifi")
 
     # --- the internet ----------------------------------------------------------------------------
     def check_online(self):
@@ -248,9 +251,10 @@ class Setup(Gtk.Window):
             self.net_label.set_text("Connected to the internet.")
             self.welcome_next.set_label("_Next")
         elif ON_STICK:
-            self.net_label.set_text("Not connected to the internet. Setup does not need it; your apps "
-                                    "download the first time Nova OS is online.")
-            self.welcome_next.set_label("_Next")
+            self.net_label.set_text("Not connected to the internet. Setup itself does not need it, but "
+                                    "connect now and Nova OS starts already online, ready to download "
+                                    "your apps. Press Connect to Wi-Fi.")
+            self.welcome_next.set_label("_Connect to Wi-Fi")
         else:
             self.net_label.set_text("Not connected to the internet. Press Connect to Wi-Fi.")
             self.welcome_next.set_label("_Connect to Wi-Fi")
@@ -273,7 +277,9 @@ class Setup(Gtk.Window):
     def build_wifi(self):
         box = self.page("wifi", "Connect to Wi-Fi",
                         "Choose your network, type its password and press Connect. "
-                        "A network with a cable plugged in connects by itself.")
+                        "A network with a cable plugged in connects by itself." + (
+                            " No Wi-Fi here? Press Skip: Setup does not need the internet, and you can "
+                            "connect later in Settings, Network." if ON_STICK else ""))
         self.wifi_list = Gtk.ListBox()
         self.wifi_list.get_accessible().set_name("Wi-Fi networks")
         # Enter on a network moves to the password box.
@@ -293,7 +299,14 @@ class Setup(Gtk.Window):
         refresh = Gtk.Button.new_with_mnemonic("_Look again")
         refresh.connect("clicked", lambda *_: self.wifi_scan())
         box.pack_start(refresh, False, False, 0)
-        self.buttons(box, "welcome", "C_onnect", self.wifi_connect)
+        connect = self.buttons(box, "welcome", "C_onnect", self.wifi_connect)
+        if ON_STICK:
+            # Nova OS is on the stick, so the install can go ahead without a network.
+            skip = Gtk.Button.new_with_mnemonic("_Skip, no internet")
+            skip.connect("clicked", lambda *_: self.go("where"))
+            row = connect.get_parent()
+            row.pack_start(skip, False, False, 0)
+            row.reorder_child(skip, len(row.get_children()) - 2)
         box.first_focus = self.wifi_list
 
     def wifi_scan(self):
