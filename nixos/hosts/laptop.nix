@@ -12,6 +12,7 @@
     ../modules/desktop-mate.nix
     ../modules/audio.nix
     ../modules/wifi.nix
+    ../modules/esp.nix
     ../modules/linda.nix
     ../modules/piper.nix
     ../modules/speech.nix
@@ -90,13 +91,7 @@
     options = [ "nofail" "uid=1000" "gid=100" "umask=022" "windows_names" "x-systemd.device-timeout=5s"
                 "x-gvfs-show" "x-gvfs-name=Shared" ];
   };
-  # The EFI partition differs on every computer: Setup writes its UUID into machine.nix (next to
-  # flake.nix, kept by updates). A whole-disk install labels its new EFI partition NOVABOOT.
-  fileSystems."/boot/efi" = {
-    device = lib.mkDefault "/dev/disk/by-label/NOVABOOT";
-    fsType = "vfat";
-    options = [ "umask=0077" ];
-  };
+  # The EFI partition at /boot/efi: modules/esp.nix.
   zramSwap.enable = true;
   # When memory runs out, earlyoom closes the largest app before the desktop freezes.
   services.earlyoom = { enable = true; freeMemThreshold = 4; enableNotifications = true; };

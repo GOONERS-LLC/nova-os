@@ -48,6 +48,10 @@ if [ "$new" = "$old" ]; then echo "Nova OS is up to date."; exit 0; fi
 if [ "$mode" = --check ]; then echo "A newer Nova OS is ready (${new:0:7})."; exit 0; fi
 
 echo "Updating Nova OS to ${new:0:7}. This can take a while; keep the computer on."
+# One rebuild at a time: the app download (nova-os-apps) takes the same lock. Two rebuilds at once
+# fought over /etc/nova-os and the system profile.
+exec 9>/run/nova-os-rebuild.lock
+if ! flock -n 9; then echo "Apps are being installed; the update waits for them to finish."; flock 9; fi
 rsync -a --delete "$FLAKE/" "$STATE/flake-before/"
 rsync -a --delete --exclude /apps.json --exclude /secrets/ --exclude /machine.nix "$tmp/src/nixos/" "$FLAKE/"
 if ${NOVA_REBUILD:-nixos-rebuild switch --flake "path:$FLAKE#nova"}; then
