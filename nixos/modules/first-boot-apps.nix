@@ -80,7 +80,10 @@ in
         touch $state/apps-done
         exit 0
       fi
-      until nm-online -q -t 60; do sleep 30; done
+      if ! nm-online -q -t 60; then
+        tell "Your apps download as soon as Nova OS is connected to the internet."
+        until nm-online -q -t 60; do sleep 30; done
+      fi
       # One rebuild at a time: Nova OS Update takes the same lock.
       exec 9>/run/nova-os-rebuild.lock
       flock 9
@@ -89,7 +92,12 @@ in
       for attempt in 1 2 3; do
         # Apps changed again while this ran (Settings, Apps): build once more with the new list.
         before=$(sha256sum /etc/nova-os/apps.json)
-        if nixos-rebuild switch --flake path:/etc/nova-os#nova 2>&1 | tee $state/apps-last.log; then
+        # Build and make it the system that starts next (the part that can fail), then switch to
+        # it now. A service that does not restart cleanly in the switch is no failed app install:
+        # the apps are built and in the system that starts next.
+        if nixos-rebuild boot --flake path:/etc/nova-os#nova 2>&1 | tee $state/apps-last.log; then
+          /nix/var/nix/profiles/system/bin/switch-to-configuration test 2>&1 | tee -a $state/apps-last.log ||
+            echo "Some parts start with the next restart."
           if [ "$(sha256sum /etc/nova-os/apps.json)" = "$before" ]; then ok=1; break; fi
           continue
         fi

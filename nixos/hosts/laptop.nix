@@ -94,7 +94,16 @@
   # The EFI partition at /boot/efi: modules/esp.nix.
   zramSwap.enable = true;
   # When memory runs out, earlyoom closes the largest app before the desktop freezes.
-  services.earlyoom = { enable = true; freeMemThreshold = 4; enableNotifications = true; };
+  # Never the screen reader or speech first: Linda (a Python program), Piper, Speech Dispatcher
+  # and the desktop itself are the last to go; a browser, an Electron app or a game the first.
+  # Without this the "largest app" could be Linda, leaving the owner with no way to use the computer.
+  services.earlyoom = {
+    enable = true; freeMemThreshold = 4; enableNotifications = true;
+    extraArgs = [
+      "--avoid" "^(python3.*|\\.?linda.*|piper|speech-dispatch|sd_generic|sd_espeak-ng|Xorg|mate-session|marco|mate-panel|lightdm|pipewire|wireplumber)$"
+      "--prefer" "^(chrome|google-chrome|electron|steam|steamwebhelper|Discord|spotify|soffice.bin|wine.*|.*\\.exe)$"
+    ];
+  };
 
   # --- Boot --------------------------------------------------------------------------------
   # GRUB, with kernels on the ext4 root: the shared EFI partition has 147 MB free, too little for
