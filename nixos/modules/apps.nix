@@ -16,7 +16,10 @@ in
   config = lib.mkMerge (
     [ {
       nixpkgs.config.allowUnfreePredicate = pkg:
-        builtins.elem (lib.getName pkg) (lib.concatMap (a: a.unfree) (builtins.filter picked catalogue));
+        # "discord-unwrapped" counts as "discord": nixpkgs now splits several apps into a wrapper
+        # and an -unwrapped package, and the unlisted half stopped every install with Discord ticked.
+        builtins.elem (lib.removeSuffix "-unwrapped" (lib.getName pkg))
+          (map (lib.removeSuffix "-unwrapped") (lib.concatMap (a: a.unfree) (builtins.filter picked catalogue)));
     } ]
     ++ map (app: lib.mkIf (picked app) app.config) catalogue
   );
