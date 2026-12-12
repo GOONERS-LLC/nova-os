@@ -412,7 +412,7 @@ class Setup(Gtk.Window):
         return [c for c in self.app_boxes if c.get_active()]
 
     def apps_summary(self):
-        names = [c.app_name for c in self.chosen_apps()]
+        names = []
         if not names:
             return "You choose your other apps, like Chrome and Steam, when you first sign in."
         return "These apps download with Nova OS: " + ", ".join(names) + "."
@@ -507,7 +507,10 @@ class Setup(Gtk.Window):
         password = self.pw1.get_text()
         self.pw1.set_text("")
         self.pw2.set_text("")
-        apps = ",".join(c.app_id for c in self.chosen_apps())
+        # Only the Nova apps (core) install from the stick. The rest (Chrome, Steam, Discord...) are
+        # ticked by the owner in Choose your apps at the first sign-in: Setup had no page to untick
+        # them, so every pre-ticked app downloaded during the install and made it far longer.
+        apps = ""
         who = (self.user_name.get_text().strip(), self.full_name.get_text().strip(), self.host_name.get_text().strip())
         threading.Thread(target=self.run_install, args=(self.choice["path"], password, apps, who), daemon=True).start()
 

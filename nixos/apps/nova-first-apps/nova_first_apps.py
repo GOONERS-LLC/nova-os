@@ -59,7 +59,7 @@ class FirstApps(Gtk.Window):
         self.checks = []
         for app in apps:
             check = Gtk.CheckButton(label=f"{app['name']}: {app['description']}")
-            check.set_active(app.get("checked", False))
+            check.set_active(False)  # nothing is pre-ticked: the owner ticks what they want
             check.app_id = app["id"]
             listbox.pack_start(check, False, False, 0)
             self.checks.append(check)
