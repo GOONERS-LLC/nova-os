@@ -40,4 +40,5 @@ jobs:
         run: nix eval --raw "path:$PWD/nixos#nixosConfigurations.nova.config.system.build.toplevel.drvPath" --show-trace
 
       - name: Build
-        run: nix build "path:$PWD/nixos#nixosConfigurations.nova.config.system.build.toplevel" -L --no-link
+        # --keep-going: every broken package in one run, not one per run.
+        run: nix build "path:$PWD/nixos#nixosConfigurations.nova.config.system.build.toplevel" -L --no-link --keep-going

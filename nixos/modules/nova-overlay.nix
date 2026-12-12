@@ -36,6 +36,8 @@ let
   hotkey = pkgs.writeShellApplication {
     name = "nova-overlay-hotkey";
     runtimeInputs = [ pkgs.coreutils pkgs.procps ];
+    # The single quotes are meant: $1 expands in the inner sh, not here.
+    excludeShellChecks = [ "SC2016" ];
     text = ''
       fifo="''${XDG_RUNTIME_DIR:-/tmp}/nova-overlay-fifo"
       if [ -p "$fifo" ] && pgrep -u "$(id -u)" -f 'bin/\.?nova-overlay' >/dev/null; then
