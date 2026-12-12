@@ -538,6 +538,8 @@ class Setup(Gtk.Window):
         return False
 
     def finished(self, ok, error):
+        # Save the log now, with the whole install in it, to the Shared partition (D: in Windows).
+        subprocess.Popen([SUDO, "-n", "nova-stick-log"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if ok:
             self.bar.set_fraction(1.0)
             self.bar.set_text("Done")

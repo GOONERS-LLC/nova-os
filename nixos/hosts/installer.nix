@@ -56,6 +56,9 @@
   # The live user "nixos" (from installation-cd-base) logs in by itself and may use sudo without a password.
   services.displayManager.autoLogin.user = "nixos";
   networking.networkmanager.enable = true;
+  # sudo writes every command line to the log. Setup connects to Wi-Fi with "sudo nmcli ... password
+  # <the password>", so the Wi-Fi password ended up in the log saved to D:. The live user's sudo is not logged.
+  security.sudo.extraConfig = "Defaults:nixos !syslog\n";
   # No networking.wireless.enable = false here: NixOS's NetworkManager runs wpa_supplicant through
   # networking.wireless (D-Bus controlled). Forcing it off left the stick's Wi-Fi card "unavailable"
   # in NetworkManager, with no networks, while the card itself worked (wlp1s0, not blocked).

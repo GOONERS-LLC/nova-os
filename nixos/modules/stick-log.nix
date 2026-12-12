@@ -1,6 +1,6 @@
 { pkgs, ... }:
 # The stick saves its own log, so nobody has to type commands to see why something failed.
-# Two minutes after start-up it writes the whole log of this start (kernel, NetworkManager,
+# From one minute after start-up, and again every minute (and when Setup finishes), it writes the whole log of this start (kernel, NetworkManager,
 # wpa_supplicant), the network devices and the PCI cards to nova-logs/ on the NTFS partition
 # labelled "Shared" (D: in Windows on the owner's laptop). Without that partition it does nothing.
 # A Windows that is hibernated or Fast-Started leaves NTFS locked: ntfs3 refuses it, so nothing
@@ -8,14 +8,16 @@
 let
   save = pkgs.writeShellApplication {
     name = "nova-stick-log";
-    runtimeInputs = with pkgs; [ coreutils util-linux systemd networkmanager pciutils iproute2 ];
+    runtimeInputs = with pkgs; [ coreutils gawk util-linux systemd networkmanager pciutils iproute2 ];
     checkPhase = "";
     text = ''
       dev=$(blkid -L Shared 2>/dev/null) || { echo "No partition labelled Shared"; exit 0; }
       dir=$(mktemp -d)
       if ! mount -t ntfs3 -o rw "$dev" "$dir"; then echo "Could not open $dev"; rmdir "$dir"; exit 0; fi
       mkdir -p "$dir/nova-logs"
-      out="$dir/nova-logs/stick-$(date +%Y-%m-%d-%H%M%S).txt"
+      # One file per start, rewritten each minute, so it always ends with the latest messages.
+      boot=$(awk '/^btime/ {print $2}' /proc/stat)  # start time, fixed for this boot
+      out="$dir/nova-logs/stick-$(date -d "@$boot" +%Y-%m-%d-%H%M%S).txt"
       {
         echo "== Nova OS stick log, $(date)"
         echo "== nmcli device"; nmcli device || true
@@ -41,6 +43,6 @@ in
   };
   systemd.timers.nova-stick-log = {
     wantedBy = [ "timers.target" ];
-    timerConfig.OnBootSec = "2min";
+    timerConfig = { OnBootSec = "1min"; OnUnitActiveSec = "1min"; };
   };
 }
