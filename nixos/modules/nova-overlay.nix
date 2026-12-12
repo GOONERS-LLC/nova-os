@@ -20,7 +20,9 @@ let
     nativeCheckInputs = [ pkgs.python3Packages.pytestCheckHook ];
     preCheck = "export HOME=$TMPDIR";
     # These need a desktop session.
-    disabledTestPaths = [ "tests/test_atspi_states.py" ];
+    # test_speech.py writes a fake spd-say starting "#!/usr/bin/env python3"; the build sandbox has
+    # no /usr/bin/env, so the fake never runs and 5 tests fail.
+    disabledTestPaths = [ "tests/test_atspi_states.py" "tests/test_speech.py" ];
     dontWrapGApps = true;
     preFixup = ''
       makeWrapperArgs+=("''${gappsWrapperArgs[@]}" --prefix PATH : ${lib.makeBinPath (with pkgs; [
