@@ -17,9 +17,13 @@ let
       mkdir -p "$dir/nova-logs"
       # One file per start, rewritten each minute, so it always ends with the latest messages.
       boot=$(awk '/^btime/ {print $2}' /proc/stat)  # start time, fixed for this boot
-      out="$dir/nova-logs/stick-$(date -d "@$boot" +%Y-%m-%d-%H%M%S).txt"
+      # stick-<start>.txt on the stick (host nova-setup), nova-<start>.txt on the installed system.
+      kind=nova; [ "$(cat /proc/sys/kernel/hostname)" = nova-setup ] && kind=stick
+      out="$dir/nova-logs/$kind-$(date -d "@$boot" +%Y-%m-%d-%H%M%S).txt"
       {
-        echo "== Nova OS stick log, $(date)"
+        echo "== Nova OS $kind log, $(date)"
+        echo "== systemctl --failed"; systemctl --failed --no-pager || true
+        echo "== systemctl list-jobs (what start-up is waiting on)"; systemctl list-jobs --no-pager || true
         echo "== nmcli device"; nmcli device || true
         echo "== nmcli radio"; nmcli radio || true
         echo "== rfkill"; rfkill || true

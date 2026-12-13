@@ -13,6 +13,7 @@
     ../modules/audio.nix
     ../modules/wifi.nix
     ../modules/esp.nix
+    ../modules/stick-log.nix  # saves each start's log to D:\nova-logs, like the stick
     ../modules/linda.nix
     ../modules/piper.nix
     ../modules/speech.nix
