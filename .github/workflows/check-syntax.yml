@@ -1,0 +1,35 @@
+# Every Python file compiles, every shell script parses, shellcheck finds no errors. Minutes.
+name: Check scripts
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python files compile
+        run: |
+          find nixos -name '*.py' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 python3 -m py_compile
+          # Scripts written in Python but named .sh (their first line names python3).
+          for f in nixos/scripts/*.sh; do
+            if head -1 "$f" | grep -q python; then python3 -m py_compile "$f"; fi
+          done
+      - name: Shell scripts parse
+        run: |
+          for f in nixos/scripts/*.sh nixos/apps/*/*.sh build-stick.sh; do
+            if head -1 "$f" | grep -q python; then continue; fi
+            bash -n "$f" || { echo "::error file=$f::does not parse"; fail=1; }
+          done
+          exit ${fail:-0}
+      - name: Shellcheck (errors only)
+        run: |
+          sudo apt-get install -y -qq shellcheck >/dev/null
+          for f in nixos/scripts/*.sh nixos/apps/*/*.sh build-stick.sh; do
+            if head -1 "$f" | grep -q python; then continue; fi
+            shellcheck -S error -s bash "$f" || fail=1
+          done
+          exit ${fail:-0}

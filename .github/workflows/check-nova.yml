@@ -1,5 +1,5 @@
 # Checks Nova OS without publishing anything:
-#   syntax  every Python file compiles, every shell script parses, shellcheck finds no errors
+#   (scripts: check-syntax.yml)
 #   stick   the USB stick (nixosConfigurations.installer) evaluates, with the normal app list
 #   nova    the installed Nova OS (nixosConfigurations.nova) evaluates and builds with every app
 #           in apps-catalogue.nix ticked, so any app the owner ticks later builds too
@@ -13,30 +13,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  syntax:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Python files compile
-        run: |
-          find nixos -name '*.py' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 python3 -m py_compile
-          # Scripts written in Python but named .sh (they start with a python3 line).
-          for f in nixos/scripts/*.sh; do head -1 "$f" | grep -q python && { echo "$f"; python3 -m py_compile "$f"; }; done
-      - name: Shell scripts parse
-        run: |
-          for f in nixos/scripts/*.sh nixos/apps/*/*.sh build-stick.sh; do
-            head -1 "$f" | grep -q python && continue
-            bash -n "$f" || { echo "::error file=$f::does not parse"; exit 1; }
-          done
-      - name: Shellcheck (errors only)
-        run: |
-          sudo apt-get install -y -qq shellcheck >/dev/null
-          for f in nixos/scripts/*.sh nixos/apps/*/*.sh build-stick.sh; do
-            head -1 "$f" | grep -q python && continue
-            shellcheck -S error -s bash "$f" || fail=1
-          done
-          exit ${fail:-0}
-
   stick:
     runs-on: ubuntu-latest
     steps:
