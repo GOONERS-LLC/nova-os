@@ -2,7 +2,6 @@
 # One-click accessibility profiles (MATE keys through dconf).
 me=$(id -u)
 linda_on()  { pgrep -u "$me" -f linda >/dev/null || screen-reader-toggle; }
-linda_off() { pgrep -u "$me" -f linda >/dev/null && screen-reader-toggle; true; }
 reset_all() {
   dconf reset /org/mate/desktop/interface/gtk-theme
   dconf reset /org/mate/desktop/font-rendering/dpi
@@ -14,18 +13,18 @@ apply_standard() {
   notify-send "Accessibility" "Standard profile applied (screen reader on)"
 }
 apply_visual() {
-  reset_all; linda_off
+  reset_all  # the screen reader stays as it is: a profile never turns it off
   dconf write /org/mate/desktop/font-rendering/dpi 144.0   # everything 1.5 times larger
   notify-send "Accessibility" "Visual profile applied (larger text, dark theme)"
 }
 apply_motor() {
-  reset_all; linda_off
+  reset_all  # the screen reader stays as it is: a profile never turns it off
   dconf write /org/mate/accessibility-keyboard/enable true
   dconf write /org/mate/accessibility-keyboard/stickykeys-enable true
   notify-send "Accessibility" "Motor profile applied (sticky keys on)"
 }
 apply_high_contrast() {
-  reset_all; linda_off
+  reset_all  # the screen reader stays as it is: a profile never turns it off
   dconf write /org/mate/desktop/interface/gtk-theme "'HighContrast'"
   notify-send "Accessibility" "High contrast profile applied"
 }

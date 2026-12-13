@@ -6,7 +6,7 @@
 #   p1  260 MB  EFI system partition, shared with Windows (147 MB free)
 #   p3  150 GiB Windows (NTFS), shrunk on 2026-12-10
 #   p7  61 GB   Shared (NTFS), for Windows and Nova OS
-#   p6  800 GB  Nova OS (btrfs with zstd, label NovaOS), this system. Nova OS Setup formats it.
+#   p5  800 GB  Nova OS (btrfs with zstd, label NovaOS), this system. Nova OS Setup formats it.
 {
   imports = (if builtins.pathExists ../machine.nix then [ ../machine.nix ] else [ ]) ++ [
     ../modules/desktop-mate.nix

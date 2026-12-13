@@ -139,6 +139,7 @@ class Pad(Gtk.Window):
         row.pack_start(Gtk.Label(label="Clip volume", xalign=0), False, False, 0)
         vol = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 5)
         vol.set_digits(0)
+        vol.get_accessible().set_name("Clip volume")  # Linda reads the name, not just "slider"
         line = run("pactl", "get-sink-volume", "nova_soundboard")
         pct = [int(w[:-1]) for w in line.split() if w.endswith("%") and w[:-1].isdigit()]
         vol.set_value(pct[0] if pct else 100)

@@ -638,7 +638,7 @@ class Settings(Gtk.Window):
                 open(airplay_off, "w").close()
             run("systemctl", "--user", "start" if v else "stop", "airplay-receiver.service")
         p.switch("Show iPhone and Mac screens here (AirPlay)", not os.path.exists(airplay_off),
-                 set_airplay, "The laptop appears as Nova in the iPhone's Screen Mirroring.")
+                 set_airplay, "The laptop appears under its own name in the iPhone's Screen Mirroring.")
         p.section("Function keys")
         p.note("Give F1 to F12 their own job. Off leaves the key to the app you are in.")
         actions = [tuple(line.split("|", 1)) for line in output("novaos-fkeys", "actions").splitlines()

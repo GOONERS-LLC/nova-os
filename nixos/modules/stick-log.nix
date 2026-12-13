@@ -11,6 +11,10 @@ let
     runtimeInputs = with pkgs; [ coreutils gawk util-linux systemd networkmanager pciutils iproute2 efibootmgr ];
     checkPhase = "";
     text = ''
+      # The installed system saves only during its first 20 minutes: enough to see a slow or failed
+      # start, without writing the log to the disk every minute for as long as it runs.
+      if [ "$(cat /proc/sys/kernel/hostname)" != nova-setup ] &&
+         [ "$(cut -d. -f1 /proc/uptime)" -gt 1200 ]; then exit 0; fi
       dev=$(blkid -L Shared 2>/dev/null) || { echo "No partition labelled Shared"; exit 0; }
       dir=$(mktemp -d)
       if ! mount -t ntfs3 -o rw "$dev" "$dir"; then echo "Could not open $dev"; rmdir "$dir"; exit 0; fi

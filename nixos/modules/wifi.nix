@@ -34,6 +34,7 @@ in
     serviceConfig = {
       Type = "oneshot";
       ExecStart = "${revive}/bin/nova-wifi-revive";
+      TimeoutStartSec = 90;  # a stuck card never holds up the start for more than 90 seconds
     };
   };
 }

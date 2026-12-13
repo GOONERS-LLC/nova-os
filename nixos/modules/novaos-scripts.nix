@@ -1,4 +1,5 @@
-{ pkgs, lib, ... }:
+          subject.isInGroup("wheel") && subject.local && subject.active &&
+          (verb == "stop" || verb == "start")) {{ pkgs, lib, ... }:
 let
   # The scripts live in nixos/scripts/<name>.sh.
   # Each script gets exactly the tools listed here on its PATH, plus the other Nova OS scripts.
@@ -328,25 +329,27 @@ in
         return polkit.Result.YES;
       }
     });
-    // camera-toggle: wheel may load and unload the webcam driver without a password.
+    // camera-toggle: wheel may load and unload the webcam driver without a password. Only these
+    // two exact command lines: any modprobe line containing "uvcvideo" let "-C <file>" run as root.
     polkit.addRule(function(action, subject) {
       if (action.id == "org.freedesktop.policykit.exec" &&
           action.lookup("program") == "${pkgs.kmod}/bin/modprobe" &&
-          action.lookup("command_line").indexOf("uvcvideo") !== -1 &&
-          subject.isInGroup("wheel")) {
+          (action.lookup("command_line") == "${pkgs.kmod}/bin/modprobe uvcvideo" ||
+           action.lookup("command_line") == "${pkgs.kmod}/bin/modprobe -r uvcvideo") &&
+          subject.isInGroup("wheel") && subject.local && subject.active) {
         return polkit.Result.YES;
       }
     });
     // game-mode: wheel may stop and start these services without a password.
     polkit.addRule(function(action, subject) {
-      var allowed = ["bluetooth", "cups", "avahi-daemon"];
+      // Exact unit names (Game Mode no longer stops Bluetooth), from the signed-in local user only.
+      var allowed = ["cups.service", "cups.socket", "avahi-daemon.service", "avahi-daemon.socket"];
       var unit = action.lookup("unit") || "";
       var verb = action.lookup("verb") || "";
       if (action.id == "org.freedesktop.systemd1.manage-units" &&
-          subject.isInGroup("wheel") && (verb == "stop" || verb == "start")) {
-        for (var i = 0; i < allowed.length; i++) {
-          if (unit.indexOf(allowed[i]) === 0) { return polkit.Result.YES; }
-        }
+          subject.isInGroup("wheel") && subject.local && subject.active &&
+          (verb == "stop" || verb == "start") && allowed.indexOf(unit) !== -1) {
+        return polkit.Result.YES;
       }
     });
   '';

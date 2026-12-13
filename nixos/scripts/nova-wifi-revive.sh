@@ -1,7 +1,8 @@
 # nova-wifi-revive: makes sure the Wi-Fi card has a working interface, at start-up and after sleep.
 # Some cards (the Realtek RTL8852BE among them) fail to start after a restart from Windows or after
 # sleep ("mac preinit fail, ret: -110") and then never appear. This takes every Wi-Fi card off the
-# PCI bus and puts it back, which starts it again, and turns Wi-Fi on in case it was blocked.
+# PCI bus and puts it back, which starts it again. On the stick (host nova-setup) it also turns
+# Wi-Fi on; on the installed system Wi-Fi off and Airplane mode stay as the owner set them.
 # Run by hand: sudo nova-wifi-revive
 
 has_wifi() {
@@ -18,10 +19,15 @@ wait_wifi() {
   return 1
 }
 
-rfkill unblock wifi 2>/dev/null || true
+radio_on() {
+  [ "$(cat /proc/sys/kernel/hostname)" = nova-setup ] || return 0
+  rfkill unblock wifi 2>/dev/null || true
+  nmcli radio wifi on 2>/dev/null || true
+}
+
+radio_on
 if wait_wifi; then
   echo "Wi-Fi card started"
-  nmcli radio wifi on 2>/dev/null || true
   exit 0
 fi
 
@@ -54,5 +60,4 @@ if wait_wifi; then
 else
   echo "The Wi-Fi card still does not answer. Shut the computer down fully (not restart) and start it again."
 fi
-rfkill unblock wifi 2>/dev/null || true
-nmcli radio wifi on 2>/dev/null || true
+radio_on

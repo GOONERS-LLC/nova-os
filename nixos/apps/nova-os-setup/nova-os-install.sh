@@ -90,7 +90,10 @@ free_kb=$(df -k --output=avail /mnt/boot/efi | tail -1)
 step 3 "Saving your settings and app choices"
 # The system's own settings, for updates; apps.json lists the ticked apps, built in with Nova OS.
 mkdir -p /mnt/etc/nova-os
-cp -r --no-preserve=mode "$NOVA_FLAKE"/. /mnt/etc/nova-os/
+# Modes kept (scripts stay executable: the file mode is part of a package's hash, so a changed
+# mode made the first rebuild redo every Nova OS package); then made writable for updates.
+cp -r --preserve=mode "$NOVA_FLAKE"/. /mnt/etc/nova-os/
+chmod -R u+w /mnt/etc/nova-os
 # This computer's own EFI partition (each computer's differs). Kept out of the system itself
 # (modules/esp.nix finds it through a udev rule), so the Nova OS built onto this stick is exactly
 # the one every computer runs.

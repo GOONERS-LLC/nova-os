@@ -8,7 +8,8 @@
 #   novaos-startup-sound --shutdown  play it as the computer shuts down or restarts
 #                                      (novaos-shutdown-sound.service, a user service)
 DIR=/usr/share/sounds/nova/startup
-FLAG=/tmp/.novaos-startup-sound-played
+# /dev/shm is emptied at every start (NixOS keeps /tmp), and the login screen and desktop share it.
+FLAG=/dev/shm/.novaos-startup-sound-played
 choice=$(cat /etc/novaos/startup-sound 2>/dev/null || echo clip)
 [ -f /etc/novaos/startup-sound-off ] && choice=off
 case "$choice" in
