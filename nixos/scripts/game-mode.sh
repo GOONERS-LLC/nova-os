@@ -4,7 +4,8 @@
 
 STATE_FILE="/tmp/nova_game_mode"
 PREV_GOV_FILE="/tmp/nova_game_prev_gov"
-SERVICES=("bluetooth" "cups" "avahi-daemon")
+# Not Bluetooth: stopping it cut off Bluetooth headphones, and with them Linda's voice, mid-game.
+SERVICES=("cups" "avahi-daemon")
 
 cleanup() {
     rm -f "$STATE_FILE" "$PREV_GOV_FILE"

@@ -25,7 +25,6 @@ let
     kbd-backlight = [ jq gnugrep coreutils libnotify ];
     dim-screen = [ brightnessctl libnotify coreutils ];
     game-mode = [ power-profiles-daemon systemd libnotify coreutils ];
-    novaos-power-mode = [ power-profiles-daemon iw procps brightnessctl systemd util-linux gawk gnugrep coreutils glib ];
     novaos-report = [ coreutils gnutar gzip util-linux systemd pciutils usbutils pulseaudio lm_sensors dconf iproute2 iputils libnotify xdg-utils procps inetutils gnugrep gnused ];
     novaos-report-upload = [ git openssh coreutils hostname ];
     nav-map = [ wmctrl xdotool zenity linda-speak gawk gnugrep coreutils ];
@@ -166,22 +165,12 @@ in
   '';
   services.logind.settings.Login.InhibitDelayMaxSec = 10;
 
-  # low-power-mode, game-mode and novaos-power-mode switch profiles through this daemon.
+  # low-power-mode and game-mode switch profiles through this daemon.
   services.power-profiles-daemon.enable = true;
 
-  # Power that follows the work: frugal on battery, quiet fans for light work on the charger too,
-  # full speed only under real load (novaos-power-mode watch). Settings can switch it off.
-  systemd.services.novaos-power-mode = {
-    description = "Nova OS power mode and load-following power profile";
-    wantedBy = [ "multi-user.target" ];
-    after = [ "power-profiles-daemon.service" ];
-    wants = [ "power-profiles-daemon.service" ];
-    serviceConfig = {
-      ExecStart = "${novaos-scripts}/bin/novaos-power-mode watch";
-      Restart = "always";
-      RestartSec = 5;
-    };
-  };
+  # No automatic power-mode service: it rewrote device power settings every 10 minutes (Wi-Fi,
+  # PCIe, USB, CPU) and fought the Wi-Fi fixes in wifi.nix. Power mode is set by hand in Settings.
+
   # Intel's thermal daemon keeps the CPU out of its fan-loud hot spots before the fans have to.
   services.thermald.enable = true;
   # The NMI watchdog wakes every CPU regularly for nothing a desktop needs.

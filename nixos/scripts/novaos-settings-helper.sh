@@ -7,7 +7,6 @@
 #   novaos-settings-helper charge-limit apply       re-apply the saved limit (at boot)
 #   novaos-settings-helper startup-sound <name>     clip, soft, dawn, droplet, glow, breeze, custom or off
 #   novaos-settings-helper startup-sound-custom <file>
-#   novaos-settings-helper power-auto <on|off>      full speed on the charger, battery saving unplugged
 #   novaos-settings-helper computer-name <name>     rename this computer (now)
 #   novaos-settings-helper full-name <name>         the caller's full name (now)
 #   novaos-settings-helper user-name <new>          rename the caller's account (at the next start)
@@ -47,10 +46,6 @@ case "${1:-}" in
     install -m0644 "$src" "$CONF/startup-custom.${ext:-wav}"
     echo custom > "$CONF/startup-sound"; rm -f "$CONF/startup-sound-off"
     ;;
-  power-auto)
-    mkdir -p "$CONF"
-    if [ "${2:-on}" = off ]; then touch "$CONF/power-auto-off"; else rm -f "$CONF/power-auto-off"; novaos-power-mode apply >/dev/null 2>&1 || true; fi
-    ;;
   computer-name)
     name="${2:-}"
     [[ "$name" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] || { echo "use letters, numbers and dashes, up to 63" >&2; exit 2; }
@@ -81,5 +76,5 @@ case "${1:-}" in
     if getent passwd "$new" >/dev/null || [ -e "/home/$new" ]; then echo "the name $new is taken" >&2; exit 3; fi
     mkdir -p "$CONF"; printf '%s %s\n' "$caller" "$new" > "$CONF/rename-user"
     ;;
-  *) echo "usage: novaos-settings-helper charge-limit <50-100|apply> | startup-sound <name> | startup-sound-custom <file> | power-auto <on|off> | computer-name <name> | full-name <name> | user-name <new|apply>" >&2; exit 2 ;;
+  *) echo "usage: novaos-settings-helper charge-limit <50-100|apply> | startup-sound <name> | startup-sound-custom <file> | computer-name <name> | full-name <name> | user-name <new|apply>" >&2; exit 2 ;;
 esac

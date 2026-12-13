@@ -544,9 +544,6 @@ class Settings(Gtk.Window):
         p.choice("Power mode", [("power-saver", "Best battery life"), ("balanced", "Balanced"),
                                 ("performance", "Best performance")], profile,
                  lambda v: run("powerprofilesctl", "set", v))
-        p.switch("Switch power mode with the charger", not os.path.exists("/etc/novaos/power-auto-off"),
-                 lambda on: self.root("power-auto", "on" if on else "off"),
-                 "Plugged in: best performance. On battery: best battery life")
         health = battery_health()
         if health:
             p.section("Battery health")

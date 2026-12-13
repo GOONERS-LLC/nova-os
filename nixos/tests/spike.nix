@@ -83,7 +83,7 @@
     for cmd in ["volume-up", "volume-down", "volume-mute", "mic-mute", "brightness-up", "brightness-down",
                 "media-controls", "play-sound", "novaos-startup-sound", "novaos-shutdown-sound",
                 "about-your-device", "detect-hardware", "battery-manager", "low-power-mode", "camera-toggle",
-                "kbd-backlight", "dim-screen", "game-mode", "novaos-power-mode", "novaos-report",
+                "kbd-backlight", "dim-screen", "game-mode", "novaos-report",
                 "novaos-report-upload", "nav-map", "reading-mode", "recently-used", "notification-daemon",
                 "voice-switcher", "shortcut-sound", "wellness-check", "novaos-gestures",
                 "right-click", "do-not-disturb", "touchpad-toggle", "novaos-backup-reader", "dictation-toggle", "novaos-wine", "ocr-snap", "live-text", "novaos-activity-log", "novaos-diagnose", "linda-speak", "novaos-sound", "novaos-soundboard", "novaos-settings-helper", "nova-audio", "nova-soundboard", "nova-soundpad", "nova-shortcuts", "nova-settings", "novaos-streamdeck", "novaos-goontionary", "novaos-copilot-key", "nova-launchpad", "nova-streamdeck", "nova-brightness", "novaos-notify-speak", "novaos-fkeys",
@@ -103,8 +103,7 @@
     assert "MUTED" in machine.succeed(vol), "volume-mute did not mute"
     machine.succeed(user % "volume-mute")
 
-    # Batch 2 dry runs: power mode reads the machine, shortcut-sound lists its map, gestures writes config.
-    assert machine.succeed("DRY_RUN=1 novaos-power-mode status").strip().splitlines()[0] in ("charger", "battery")
+    # Batch 2 dry runs: shortcut-sound lists its map, gestures writes config.
     assert "volume-up" in machine.succeed(user % "shortcut-sound --list")
     machine.succeed(user % "novaos-gestures apply && test -s ~/.config/libinput-gestures.conf")
     # Stream deck: the service runs and lists its actions for Settings.

@@ -94,7 +94,8 @@ in
     Type=Application
     Name=Keep new microphones muted
     NoDisplay=true
-    Exec=mic-mute keep
+    # The stick has no mic-mute: there it did nothing but log an error at every sign-in.
+    Exec=sh -c 'command -v mic-mute >/dev/null && exec mic-mute keep'
   '';
   environment.etc."xdg/autostart/novaos-super-menu.desktop".text = ''
     [Desktop Entry]
