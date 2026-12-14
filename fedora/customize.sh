@@ -35,8 +35,9 @@ systemctl enable nix-daemon.service || true
 
 # --- Piper with Alan -----------------------------------------------------------------------
 # uv brings its own Python 3.12, so onnxruntime has wheels whatever Fedora's Python is.
-export UV_PYTHON_INSTALL_DIR=/opt/piper-python UV_CACHE_DIR=/tmp/uv-cache
-uv venv --python 3.12 /opt/piper
+export UV_PYTHON_INSTALL_DIR=/opt/piper-python UV_CACHE_DIR=/tmp/uv-cache UV_PYTHON_DOWNLOADS=automatic
+uv python install 3.12
+uv venv --python 3.12 --managed-python /opt/piper
 uv pip install --python /opt/piper/bin/python piper-tts pathvalidate
 mkdir -p /opt/piper/voices
 base=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alan/medium
