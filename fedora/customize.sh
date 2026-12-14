@@ -75,6 +75,13 @@ done
 command -v claude-desktop
 
 # --- Tidy and relabel ----------------------------------------------------------------------
+# First boot runs systemctl preset-all, which dropped our units and default.target.
+mkdir -p /usr/lib/systemd/system-preset
+printf 'enable linda-keyd.service\nenable nix-daemon.service\nenable nix-daemon.socket\nenable nova-selftest.service\n' \
+  > /usr/lib/systemd/system-preset/10-nova.preset
+systemctl set-default graphical.target
+ls -l /etc/machine-id || true
+: > /etc/machine-id
 dnf clean all
 rm -rf /var/cache/dnf/* /root/.cache
 setfiles -F -e /proc -e /sys -e /dev -e /tmp /etc/selinux/targeted/contexts/files/file_contexts / || \
