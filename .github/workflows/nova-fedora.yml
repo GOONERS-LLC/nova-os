@@ -36,7 +36,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq squashfs-tools xorriso e2fsprogs zerofree qemu-system-x86 qemu-utils
+          sudo apt-get install -y -qq xorriso isomd5sum qemu-system-x86 qemu-utils
 
       - name: Download Fedora KDE 45
         run: |
