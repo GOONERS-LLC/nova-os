@@ -23,7 +23,12 @@ mkdir -p /etc/nix
 grep -q '^experimental-features' /etc/nix/nix.conf 2>/dev/null || \
   echo 'experimental-features = nix-command flakes' >> /etc/nix/nix.conf
 nix --option sandbox false --option build-users-group '' --option max-jobs auto --option cores 0 \
-  profile install --profile /nix/var/nix/profiles/linda github:Mudb0y/linda
+  profile install --profile /nix/var/nix/profiles/linda --impure --expr '
+    # Tests off: linda-keyd'"'"'s own tests need a real kernel keyboard queue, which a chroot lacks,
+    # and skipping them makes the build quicker.
+    let p = (builtins.getFlake "github:Mudb0y/linda").packages.x86_64-linux;
+        noTests = d: d.overrideAttrs (_: { doCheck = false; doInstallCheck = false; });
+    in noTests (p.default.override { libraries = noTests p.linda-libraries; })'
 ln -sf /nix/var/nix/profiles/linda/bin/linda /usr/local/bin/linda
 nix --option build-users-group '' store gc || true
 systemctl enable nix-daemon.service || true
