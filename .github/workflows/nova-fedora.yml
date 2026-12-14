@@ -1,0 +1,104 @@
+# Nova OS on Fedora: the official Fedora KDE 45 live ISO plus Linda, Piper (Alan) and Claude Desktop
+# (fedora/remaster.sh), published as a pre-release, then booted in a VM to check Linda speaks.
+name: Nova OS Fedora ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ fedora ]
+    paths: [ 'fedora/**', '.github/workflows/nova-fedora.yml' ]
+
+concurrency:
+  group: nova-fedora-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  FEDORA_ISO_URL: https://dl.fedoraproject.org/pub/fedora/linux/releases/45/KDE/x86_64/iso/Fedora-KDE-Desktop-Live-45-1.4.x86_64.iso
+  FEDORA_SUM_URL: https://dl.fedoraproject.org/pub/fedora/linux/releases/45/KDE/x86_64/iso/Fedora-KDE-45-1.4-x86_64-CHECKSUM
+
+jobs:
+  iso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift
+          sudo docker image prune --all --force >/dev/null || true
+          df -h / /mnt
+
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq squashfs-tools xorriso e2fsprogs zerofree qemu-system-x86 qemu-utils
+
+      - name: Download Fedora KDE 45
+        run: |
+          curl -fL --retry 5 -o fedora.iso "$FEDORA_ISO_URL"
+          curl -fsSL "$FEDORA_SUM_URL" -o CHECKSUM
+          want=$(grep -E "^SHA256 \(Fedora-KDE-Desktop-Live" CHECKSUM | awk '{print $NF}')
+          echo "$want  fedora.iso" | sha256sum -c -
+
+      - name: Remaster
+        run: |
+          sudo bash fedora/remaster.sh fedora.iso nova-os-fedora.iso /mnt/nova-work
+          rm fedora.iso
+
+      - name: Split and checksum
+        run: |
+          mkdir out
+          sha256sum nova-os-fedora.iso | sed 's#  .*#  nova-os-fedora.iso#' > out/nova-os-fedora.iso.sha256
+          # GitHub allows 2 GB per release file.
+          split -b 1900M -d -a 1 nova-os-fedora.iso out/nova-os-fedora.iso.part
+          ls -l out
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="nova-fedora-$(date -u +%Y-%m-%d)-$(git rev-parse --short HEAD)-run${GITHUB_RUN_NUMBER}"
+          parts=$(cd out && ls nova-os-fedora.iso.part* | tr '\n' ' ' | sed 's/ $//; s/ / + /g')
+          printf '%s\n' \
+            "Nova OS: Fedora KDE 45 with Linda, Piper (Alan) and Claude Desktop. Built from $(git rev-parse --short HEAD)." "" \
+            "GitHub allows 2 GB per file, so the image is in parts. Download all of them, then join them:" "" \
+            "Windows (Command Prompt): copy /b ${parts} nova-os-fedora.iso" \
+            "Linux or Mac: cat nova-os-fedora.iso.part* > nova-os-fedora.iso" "" \
+            "The joined file's SHA-256 must match nova-os-fedora.iso.sha256. Write it with Rufus (DD mode) or Fedora Media Writer." \
+            > notes.md
+          gh release create "$tag" out/* --prerelease --target "$GITHUB_SHA" --title "Nova OS Fedora, $(date -u '+%-d %b %Y')" --notes-file notes.md
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Boot test (Linda speaks through Alan)
+        run: |
+          sudo chmod 666 /dev/kvm
+          mkdir -p boot
+          files=$(xorriso -indev nova-os-fedora.iso -find / -type f 2>/dev/null | tr -d "'")
+          echo "$files" | grep -v -E 'squashfs|\.rpm$' | head -50
+          kernel=$(echo "$files" | grep -E '/(vmlinuz|linux)$' | head -1)
+          initrd=$(echo "$files" | grep -E '/(initrd|initrd\.img)$' | head -1)
+          xorriso -osirrox on -indev nova-os-fedora.iso -extract "$kernel" boot/kernel -extract "$initrd" boot/initrd
+          for c in $(echo "$files" | grep -E 'grub\.cfg$'); do xorriso -osirrox on -indev nova-os-fedora.iso -extract "$c" "boot/$(echo "$c" | tr / _)"; done
+          cat boot/*grub.cfg | grep -E '^\s*linux' | head -5
+          args=$(cat boot/*grub.cfg | grep -E '^\s*linux(efi)?\s' | grep 'root=live' | head -1 | sed -E 's/^\s*linux(efi)?\s+\S+\s*//; s/\brd\.live\.check\b//; s/\bquiet\b//; s/\brhgb\b//')
+          echo "kernel args: $args"
+          timeout 40m qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 8192 -machine q35 \
+            -device virtio-vga -display none -cdrom nova-os-fedora.iso \
+            -kernel boot/kernel -initrd boot/initrd -append "$args nova.selftest console=tty0 console=ttyS0,115200" \
+            -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd \
+            -serial file:serial.log -no-reboot || true
+          grep -a "NOVA" serial.log || true
+          sed -n '/----- linda log/,/----- end/p' serial.log || true
+          grep -aq "NOVA-SELFTEST-PASS" serial.log || { tail -c 20000 serial.log; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: serial-log
+          path: serial.log
+          if-no-files-found: ignore

@@ -1,0 +1,41 @@
+#!/bin/bash
+# Boot check for the CI virtual machine: waits for the desktop session, then reports on the serial
+# port whether Linda spoke through Piper (Alan). Runs only with nova.selftest on the kernel command line.
+out=/dev/ttyS0
+say() { echo "NOVA: $*" > "$out"; }
+
+user=""
+for i in $(seq 1 120); do
+  user=$(loginctl list-sessions --no-legend 2>/dev/null | awk '$3 != "sddm" && $3 != "" {print $3; exit}')
+  [ -n "$user" ] && break
+  sleep 5
+done
+[ -n "$user" ] || { say "no user session after 10 minutes"; echo "NOVA-SELFTEST-FAIL" > "$out"; systemctl poweroff; exit 0; }
+uid=$(id -u "$user"); home=$(getent passwd "$user" | cut -d: -f6)
+say "session user $user ($uid)"
+
+log="$home/.local/state/linda/nvda.log"
+for i in $(seq 1 60); do
+  grep -q "Speaking" "$log" 2>/dev/null && break
+  sleep 5
+done
+sleep 20
+
+say "linda processes: $(pgrep -af linda | tr '\n' ';' | cut -c1-400)"
+say "linda-keyd: $(systemctl is-active linda-keyd)"
+say "nova-piper: $(runuser -u "$user" -- env XDG_RUNTIME_DIR=/run/user/$uid systemctl --user is-active nova-piper)"
+say "speech-dispatcher modules: $(runuser -u "$user" -- env XDG_RUNTIME_DIR=/run/user/$uid spd-say -O 2>&1 | tr '\n' ' ')"
+cache="$home/.cache/novaos/piper/en_GB-alan-medium"
+n=$(ls "$cache" 2>/dev/null | wc -l)
+say "piper cache phrases: $n"
+say "claude-desktop: $(command -v claude-desktop || echo missing)"
+echo "----- linda log (last 60 lines) -----" > "$out"
+tail -n 60 "$log" > "$out" 2>&1
+echo "----- end -----" > "$out"
+if grep -q "Speaking" "$log" 2>/dev/null && [ "$n" -gt 0 ] && command -v claude-desktop >/dev/null; then
+  echo "NOVA-SELFTEST-PASS" > "$out"
+else
+  echo "NOVA-SELFTEST-FAIL" > "$out"
+fi
+sync
+systemctl poweroff
