@@ -13,6 +13,10 @@ dnf -y install nix speech-dispatcher speech-dispatcher-utils speech-dispatcher-e
   pipewire-utils alsa-utils binutils zstd uv
 dnf -y install --no-gpgchecks https://github.com/Mudb0y/linda/releases/download/linda-keyd/linda-keyd.x86_64.rpm || \
   dnf -y install --nogpgcheck https://github.com/Mudb0y/linda/releases/download/linda-keyd/linda-keyd.x86_64.rpm
+# The package skips its SELinux rule when SELinux is off, as in this build. Without the rule systemd
+# may not open /dev/uinput for linda-keyd, so Linda gets no keys. -n: store it, the next boot loads it.
+semodule -n -i /usr/share/selinux/packages/linda-keyd.cil
+semodule -l | grep -x linda-keyd
 systemctl enable linda-keyd.service
 systemctl enable nova-selftest.service
 # Orca would talk over Linda.
