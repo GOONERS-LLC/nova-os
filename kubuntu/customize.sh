@@ -18,7 +18,7 @@ mv "$cdrom" /root/cdrom.sources.nova
 # --- Packages ------------------------------------------------------------------------------
 apt-get update
 apt-get install -y --no-install-recommends nix-bin nix-setup-systemd speech-dispatcher \
-  speech-dispatcher-espeak-ng pipewire-bin alsa-utils at-spi2-core python3-gi gir1.2-atspi-2.0
+  speech-dispatcher-espeak-ng pipewire-bin alsa-utils at-spi2-core python3-gi gir1.2-atspi-2.0 libglib2.0-bin
 curl -fL --retry 5 -o /tmp/linda-keyd.deb \
   https://github.com/Mudb0y/linda/releases/download/linda-keyd/linda-keyd_amd64.deb
 apt-get install -y --no-install-recommends /tmp/linda-keyd.deb
