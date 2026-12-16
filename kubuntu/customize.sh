@@ -10,6 +10,11 @@ LINDA_REV=453c36303691eb406a374e0f239484ca113d8343
 printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
 chmod 755 /usr/sbin/policy-rc.d
 
+# The live image lists the disc itself (/cdrom) as a package source; it is not mounted here. It goes back
+# at the end, because the installer removes that file by name.
+cdrom=/etc/apt/sources.list.d/cdrom.sources
+mv "$cdrom" /root/cdrom.sources.nova
+
 # --- Packages ------------------------------------------------------------------------------
 apt-get update
 apt-get install -y --no-install-recommends nix-bin nix-setup-systemd speech-dispatcher \
@@ -99,6 +104,7 @@ grep -x 'Exec=/usr/local/bin/nova-install' /usr/share/applications/kubuntu-calam
 
 # --- Tidy ----------------------------------------------------------------------------------
 rm -f /usr/sbin/policy-rc.d
+mv /root/cdrom.sources.nova "$cdrom"
 apt-get clean
 rm -rf /var/lib/apt/lists/* /root/.cache /root/.local
 dpkg --audit
