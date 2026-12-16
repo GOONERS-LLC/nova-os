@@ -6,7 +6,7 @@ permissions: { contents: read, actions: read }
 jobs:
   boot:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -18,20 +18,28 @@ jobs:
         with: { name: nova-os-kubuntu, run-id: "49888215752", github-token: "${{ github.token }}" }
       - run: |
           mkdir shots; cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
-          truncate -s 32M probe.img; mkfs.vfat -n PROBE probe.img; mcopy -i probe.img debug/probe.sh ::probe.sh
+          truncate -s 32M probe.img; mkfs.vfat -n PROBE probe.img; mcopy -i probe.img debug/probe.sh debug/nova-install debug/drive.py ::
           qemu-img create -f qcow2 disk.qcow2 40G
           unit=$(printf '[Unit]\nAfter=graphical.target\n[Service]\nType=simple\nExecStart=/bin/sh -c "mkdir -p /mnt/probe; mount -L PROBE /mnt/probe; exec bash /mnt/probe/probe.sh"\n' | base64 -w0)
           want=$(printf '[Unit]\nWants=nova-probe.service\n' | base64 -w0)
-          timeout 40m qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 10240 -machine q35 \
+          timeout 70m qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 10240 -machine q35 \
             -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd \
             -drive if=none,id=stick,format=raw,readonly=on,file=nova-os-kubuntu.iso -device qemu-xhci -device usb-storage,drive=stick,bootindex=1 \
-            -drive if=virtio,format=raw,file=probe.img -drive if=virtio,format=qcow2,file=disk.qcow2 \
+            -drive if=virtio,format=qcow2,file=disk.qcow2 -drive if=virtio,format=raw,file=probe.img \
             -smbios "type=11,value=io.systemd.credential.binary:systemd.extra-unit.nova-probe.service=$unit,value=io.systemd.credential.binary:systemd.unit-dropin.graphical.target=$want" \
             -device virtio-vga -display none -monitor unix:mon.sock,server,nowait \
             -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd -serial file:serial.log -no-reboot &
           vm=$!; i=0
           while kill -0 $vm 2>/dev/null; do sleep 20; i=$((i+1)); echo "screendump $PWD/s.ppm" | socat - unix-connect:mon.sock >/dev/null 2>&1 || true; sleep 1; [ -s s.ppm ] && convert s.ppm -resize 50% shots/$(printf %03d $i).png || true; done
-          grep -aq "PROBE end" serial.log
+          grep -aq "DRIVE INSTALLED" serial.log
+          echo "Starting the installed system from its own disk"
+          timeout 25m qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 8192 -machine q35 \
+            -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd \
+            -drive if=virtio,format=qcow2,file=disk.qcow2 -smbios type=11,value=io.systemd.credential:nova.selftest=1 \
+            -device virtio-vga -display none -monitor unix:mon2.sock,server,nowait \
+            -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd -serial file:installed.log -no-reboot &
+          vm=$!; while kill -0 $vm 2>/dev/null; do sleep 20; i=$((i+1)); echo "screendump $PWD/s.ppm" | socat - unix-connect:mon2.sock >/dev/null 2>&1 || true; sleep 1; convert s.ppm -resize 50% shots/$(printf %03d $i)-installed.png || true; done
+          grep -aq "NOVA: desktop: PASS" installed.log
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: boot-test, path: "serial.log\nshots" }
+        with: { name: boot-test, path: "serial.log\ninstalled.log\nshots" }
