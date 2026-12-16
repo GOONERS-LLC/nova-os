@@ -5,6 +5,7 @@ on:
 permissions: { contents: read, actions: read }
 jobs:
   boot:
+    strategy: { fail-fast: false, matrix: { mode: [ erase, dual ] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -12,14 +13,21 @@ jobs:
       - run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
           sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf socat imagemagick mtools dosfstools
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf ntfs-3g socat imagemagick mtools dosfstools
           sudo chmod 666 /dev/kvm
       - uses: actions/download-artifact@v4
         with: { name: nova-os-kubuntu, run-id: "49888215752", github-token: "${{ github.token }}" }
       - run: |
           mkdir shots; cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
           truncate -s 32M probe.img; mkfs.vfat -n PROBE probe.img; mcopy -i probe.img debug/probe.sh debug/nova-install debug/drive.py ::
-          qemu-img create -f qcow2 disk.qcow2 40G
+          echo "${{ matrix.mode }}" > mode; mcopy -i probe.img mode ::
+          truncate -s 60G disk.raw
+          if [ "${{ matrix.mode }}" = dual ]; then
+            printf "label: gpt\nsize=260M,type=U\nsize=16M,type=E3C9E316-0B5C-4DB8-817D-F92DF00215AE\nsize=15G,type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7\nstart=61G,size=1G,type=DE94BBA4-06D1-4D40-A16A-BFD50179D6AC\n" | sed "s/61G/58G/" | sfdisk disk.raw
+            l=$(sudo losetup -Pf --show disk.raw); sudo mkfs.vfat -F32 ${l}p1; sudo mkfs.ntfs -Q -L OS ${l}p3; sudo mkfs.ntfs -Q ${l}p4; sudo losetup -d $l
+          fi
+          qemu-img convert -O qcow2 disk.raw disk.qcow2; rm disk.raw
+          bash debug/hostkeys.sh &
           unit=$(printf '[Unit]\nAfter=graphical.target\n[Service]\nType=simple\nExecStart=/bin/sh -c "mkdir -p /mnt/probe; mount -L PROBE /mnt/probe; exec bash /mnt/probe/probe.sh"\n' | base64 -w0)
           want=$(printf '[Unit]\nWants=nova-probe.service\n' | base64 -w0)
           timeout 70m qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 10240 -machine q35 \
@@ -27,10 +35,11 @@ jobs:
             -drive if=none,id=stick,format=raw,readonly=on,file=nova-os-kubuntu.iso -device qemu-xhci -device usb-storage,drive=stick,bootindex=1 \
             -drive if=virtio,format=qcow2,file=disk.qcow2 -drive if=virtio,format=raw,file=probe.img \
             -smbios "type=11,value=io.systemd.credential.binary:systemd.extra-unit.nova-probe.service=$unit,value=io.systemd.credential.binary:systemd.unit-dropin.graphical.target=$want" \
-            -device virtio-vga -display none -monitor unix:mon.sock,server,nowait \
+            -device virtio-vga -display none -monitor unix:mon.sock,server,nowait -monitor unix:keys.sock,server,nowait \
             -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd -serial file:serial.log -no-reboot &
           vm=$!; i=0
           while kill -0 $vm 2>/dev/null; do sleep 20; i=$((i+1)); echo "screendump $PWD/s.ppm" | socat - unix-connect:mon.sock >/dev/null 2>&1 || true; sleep 1; [ -s s.ppm ] && convert s.ppm -resize 50% shots/$(printf %03d $i).png || true; done
+          if [ "${{ matrix.mode }}" = dual ]; then grep -aq "DRIVE DUAL EXPLORED" serial.log; exit; fi
           grep -aq "DRIVE INSTALLED" serial.log
           echo "Starting the installed system from its own disk"
           timeout 25m qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 8192 -machine q35 \
@@ -42,4 +51,4 @@ jobs:
           grep -aq "NOVA: desktop: PASS" installed.log
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: boot-test, path: "serial.log\ninstalled.log\nshots" }
+        with: { name: "boot-test-${{ matrix.mode }}", path: "serial.log\ninstalled.log\nshots" }

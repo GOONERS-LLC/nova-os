@@ -38,6 +38,17 @@ def find(rx, roles, enabled=True, t=60):
         time.sleep(2)
     dump("NOT FOUND " + rx); print("DRIVE FAIL", rx); sys.exit(1)
 B = ("push button", "button")
+MODE = open("/tmp/mode").read().strip()
+def keys(t):
+    print("\nHOSTKEYS " + t); sys.stdout.flush(); time.sleep(3 + len(t.split()) * 0.5)
+def type_(s): keys(" ".join({" ": "spc", "-": "minus"}.get(c, "shift-" + c.lower() if c.isupper() else c) for c in s))
+def full(t):
+    print("--- FULL", t)
+    for n in nodes():
+        try:
+            if showing(n) and n.get_role_name() not in ("filler", "panel"): print("  ", n.get_role_name(), "|", (n.get_name() or "")[:110], "| actions", n.get_n_actions(), "focused" if has(n, Atspi.StateType.FOCUSED) else "")
+        except Exception as e: print("  ?", e)
+    sys.stdout.flush()
 def press(n): n.do_action(0) ; time.sleep(5)
 def nxt(): press(find(r"^Next$", B))
 time.sleep(5)
@@ -46,13 +57,22 @@ dump("location"); nxt()
 dump("keyboard"); nxt()
 dump("customize"); nxt()
 time.sleep(15); dump("partitions")
+if MODE == "dual":
+    full("choices on a disk with Windows")
+    press(find(r"manual partitioning", ("radio button",))); nxt(); time.sleep(8); full("manual")
+    for k in ["tab"] * 4 + ["down"] * 8: keys(k)
+    full("manual after keys")
+    for n in nodes():
+        if showing(n) and re.search(r"free space", n.get_name() or "", re.I) and n.get_role_name() != "label":
+            print("free space node", n.get_role_name(), n.get_component_iface() and n.grab_focus()); break
+    time.sleep(3); full("free space focused")
+    press(find(r"^Create$", B, t=15)); full("create dialog")
+    for k in ["tab"] * 10: keys(k)
+    print("DRIVE DUAL EXPLORED"); sys.exit(0)
 press(find(r"erase disk", ("radio button",))); dump("partitions after erase"); nxt()
 dump("users")
-pw = secrets.token_hex(3).upper() + "-w7q" + secrets.token_hex(4)
-e = [n for n in nodes() if showing(n) and n.get_role_name() in ("text", "password text", "entry")]
-print("fields", [(n.get_role_name(), n.get_name()) for n in e])
-for n, v in zip(e, ["Nova Test", "nova", "nova-vm", pw, pw]):
-    n.set_text_contents(v); time.sleep(1)
+pw = "hq7-" + secrets.token_hex(4) + "-vk"
+type_("Nova"); keys("tab"); keys("tab"); keys("tab"); type_(pw); keys("tab"); type_(pw)
 c = find(r"log in automatically", ("check box",))
 if not has(c, Atspi.StateType.CHECKED): press(c)
 dump("users filled"); nxt()

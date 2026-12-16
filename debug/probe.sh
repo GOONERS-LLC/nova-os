@@ -8,6 +8,7 @@ mapfile -d '' -t envs < <(grep -zE '^(DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|DBUS_SE
 as_user() { runuser -u "$user" -- env "${envs[@]}" HOME="$home" "$@"; }
 cp /mnt/probe/nova-install /usr/local/bin/nova-install; chmod 755 /usr/local/bin/nova-install
 cp /mnt/probe/drive.py /tmp/drive.py; chmod 644 /tmp/drive.py
+cp /mnt/probe/mode /tmp/mode; chmod 644 /tmp/mode
 lsblk
 as_user /usr/local/bin/linda -l 12 >/dev/null 2>&1 &
 sleep 40
