@@ -1,0 +1,11 @@
+[Unit]
+Description=Piper speech server (Alan) with the phrase cache
+# Not for system accounts such as SDDM's greeter.
+ConditionUser=!@system
+
+[Service]
+ExecStart=/usr/local/bin/nova-piper serve
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

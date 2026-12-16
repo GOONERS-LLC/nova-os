@@ -1,0 +1,3 @@
+#!/bin/sh
+# Plasma's screen reader shortcut (Meta+Alt+S) runs "orca". This system's screen reader is Linda.
+exec /usr/local/bin/linda

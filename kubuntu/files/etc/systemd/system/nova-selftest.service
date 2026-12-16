@@ -1,0 +1,12 @@
+[Unit]
+Description=Nova OS self-test (only when the virtual machine or the kernel command line asks for it)
+ConditionKernelCommandLine=|nova.selftest
+ConditionCredential=|nova.selftest
+After=graphical.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nova-selftest
+
+[Install]
+WantedBy=graphical.target

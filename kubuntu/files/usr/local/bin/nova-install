@@ -1,0 +1,5 @@
+#!/bin/sh
+# Starts the Kubuntu installer so that Linda can read it. Plain sudo drops the session bus address,
+# and Qt finds the accessibility bus through the session bus.
+exec sudo DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$(id -u)/bus}" \
+  QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 /usr/bin/calamares-launch-normal
