@@ -1,10 +1,9 @@
 # Builds the Nova OS stick (nixos/hosts/installer.nix) and publishes it as a pre-release.
 # Run it from the Actions tab (Run workflow), on any branch.
 #
-# The keys for Nova OS Update and error reports are never put in: this repository and its releases
-# are public, so anyone could read them out of the image. A stick built here installs Nova OS
-# without updates and error reports. build-stick.sh on the owner's computer adds them from
-# nixos/secrets/; never publish that stick.
+# Needs two repository secrets, the same keys nixos/secrets/ holds on the build PC:
+#   NOVA_UPDATE_KEY  read-only deploy key of GOONERS-LLC/nova-os (Nova OS Update)
+#   NOVA_REPORT_KEY  write deploy key of GOONERS-LLC/nova-os-reports (error reports)
 #
 # A free runner has about 14 GB of free disk; removing the preinstalled toolchains (.NET,
 # Android, Haskell, CodeQL, Docker images) gives about 45 GB more, enough for the build.
@@ -45,9 +44,24 @@ jobs:
             max-jobs = auto
             cores = 0
 
+      - name: Keys
+        env:
+          UPDATE_KEY: ${{ secrets.NOVA_UPDATE_KEY }}
+          REPORT_KEY: ${{ secrets.NOVA_REPORT_KEY }}
+        run: |
+          # Without them the stick still builds; Nova OS Update and error reports stay off.
+          mkdir -p nixos/secrets
+          if [ -n "$UPDATE_KEY" ]; then printf '%s\n' "$UPDATE_KEY" > nixos/secrets/update_key
+          else echo "::warning::No NOVA_UPDATE_KEY secret: this stick installs Nova OS without updates."; fi
+          if [ -n "$REPORT_KEY" ]; then printf '%s\n' "$REPORT_KEY" > nixos/secrets/report_key
+          else echo "::warning::No NOVA_REPORT_KEY secret: this stick installs Nova OS without error reports."; fi
+          chmod 600 nixos/secrets/* 2>/dev/null || true
+
+      # path: so the untracked secrets/ folder is part of the flake, as release.sh does.
       - name: Build the stick
         run: |
           nix build "path:$PWD/nixos#nixosConfigurations.installer.config.system.build.isoImage" -L --out-link iso
+          rm -rf nixos/secrets
 
       - name: Split and checksum
         run: |
