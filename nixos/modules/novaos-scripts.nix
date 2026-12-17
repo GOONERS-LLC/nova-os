@@ -1,5 +1,4 @@
-          subject.isInGroup("wheel") && subject.local && subject.active &&
-          (verb == "stop" || verb == "start")) {{ pkgs, lib, ... }:
+{ pkgs, lib, ... }:
 let
   # The scripts live in nixos/scripts/<name>.sh.
   # Each script gets exactly the tools listed here on its PATH, plus the other Nova OS scripts.
