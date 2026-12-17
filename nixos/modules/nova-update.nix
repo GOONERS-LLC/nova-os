@@ -7,7 +7,9 @@
 let
   # Where updates come from: repository, tested branch, untested branch. release.sh moves
   # nova-release only after every test passes; the untested branch is for "install anyway".
-  updateSource = "git@github.com:GOONERS-LLC/nova-os.git nova-release main";
+  # fix-boot while the start-up fixes are tried: nova-release is still the version before them, so
+  # the first daily update would undo them. Back to "nova-release main" once it has them.
+  updateSource = "git@github.com:GOONERS-LLC/nova-os.git fix-boot fix-boot";
   secret = name: ../secrets + "/${name}";
   has = name: builtins.pathExists (secret name);
 
