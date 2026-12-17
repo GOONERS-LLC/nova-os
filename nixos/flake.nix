@@ -58,6 +58,12 @@
         esp = pkgs.testers.runNixOSTest (import ./tests/esp.nix { });
         # The installed laptop system: account, Linda, renames, Nova OS Update, error reports.
         laptop = pkgs.testers.runNixOSTest (import ./tests/laptop.nix { inherit inputs; });
+        # Installs Nova OS, then starts the disk it made: boot menu, kernel, sign-in, desktop.
+        boot = pkgs.testers.runNixOSTest (import ./tests/boot.nix {
+          inherit inputs;
+          novaos-system = self.nixosConfigurations.nova.config.system.build.toplevel;
+          novaos-flake = self;
+        });
         setup = pkgs.testers.runNixOSTest (import ./tests/setup.nix {
           inherit inputs;
           novaos-system = self.nixosConfigurations.nova.config.system.build.toplevel;
