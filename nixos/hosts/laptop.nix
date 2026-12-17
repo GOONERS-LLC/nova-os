@@ -58,12 +58,13 @@
   boot.kernelModules = [ "kvm-intel" "kvm-amd" ];
   # Arrow Lake graphics and the RTL8852BE need a recent kernel; Ubuntu ran 7.0.
   boot.kernelPackages = pkgs.linuxPackages_latest;
-  # Kernel options Ubuntu used on this laptop: OLED backlight through DPCD, and NVMe settings
-  # that stopped the disk from dropping out after power saving.
-  # The disk sits behind Intel VMD, which loses some "done" signals (the kernel log: "I/O timeout,
-  # completion polled", 538 in 3 hours on Nova OS). Each one froze disk work until the timeout;
-  # 2 seconds in place of 8 makes each freeze a quarter as long. VMD off in the BIOS ends them.
-  boot.kernelParams = [ "i915.enable_dpcd_backlight=1" "nvme_core.default_ps_max_latency_us=0" "nvme_core.io_timeout=2" ];
+  # Disk: the NVMe drive sits behind Intel VMD, which can lose "done" signals (the kernel log: "I/O
+  # timeout, completion polled"). Each one freezes disk work until the timeout: 8 seconds here, 30 by
+  # default. It was 2 until 2026-12-17, short enough to give up on a drive that is only slow.
+  # Power saving is off because the drive dropped out after it on Ubuntu.
+  # No i915.enable_dpcd_backlight: the stick runs the same kernel without it and the screen works.
+  # It was a suspect in the black screen of the first installed start (not proven).
+  boot.kernelParams = [ "nvme_core.default_ps_max_latency_us=0" "nvme_core.io_timeout=8" ];
   hardware.enableRedistributableFirmware = true;
   # Microcode for both makers: each CPU loads only its own.
   hardware.cpu.intel.updateMicrocode = true;
