@@ -1,0 +1,45 @@
+# Pictures of the stick's menu and boot screen, in minutes.
+name: Nova start screens
+on:
+  workflow_dispatch:
+  push:
+    branches: [ kubuntu-nova ]
+    paths: [ 'kubuntu/live-start.sh', 'kubuntu/tests/start-screens.sh', 'nixos/files/grub/**', 'nixos/files/plymouth/**', '.github/workflows/nova-start.yml' ]
+concurrency:
+  group: nova-start-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf socat imagemagick xorriso cpio grub-common fonts-dejavu-core >/dev/null
+      - name: Make the stick
+        run: |
+          u=https://cdimage.ubuntu.com/kubuntu/releases/26.04.1/release
+          curl -fsSL --retry 5 -o kubuntu.iso $u/kubuntu-26.04.1-desktop-amd64.iso
+          sudo bash kubuntu/tests/start-screens.sh "$PWD/kubuntu.iso" "$PWD/nova.iso"
+      - name: Start it
+        run: |
+          sudo chmod 666 /dev/kvm; sudo chown "$USER" nova.iso; mkdir shots
+          cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
+          timeout 100 qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 6144 -machine q35 \
+            -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd \
+            -drive if=none,id=stick,format=raw,readonly=on,file=nova.iso -device qemu-xhci -device usb-storage,drive=stick,bootindex=1 \
+            -device virtio-vga,xres=1920,yres=1200 -display none -monitor unix:mon.sock,server,nowait -no-reboot & vm=$!
+          m() { echo "$1" | socat - unix-connect:mon.sock >/dev/null 2>&1 || true; }
+          shot() { m "screendump $PWD/s.ppm"; sleep 0.5; convert s.ppm -resize 50% "shots/$1.png" || true; }
+          for i in $(seq 10 30); do sleep 1; shot menu-$i; [ "$(convert s.ppm -format '%[fx:w>=1900&&mean>0.02]' info:)" = 1 ] && break; done
+          m "sendkey down"; sleep 2; shot menu-second; m "sendkey down"; sleep 2; shot menu-third
+          m "sendkey up"; m "sendkey up"; sleep 1; m "sendkey ret"
+          for i in $(seq 10 45); do sleep 1; shot boot-$i; done
+          kill $vm || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: nova-start, path: shots, if-no-files-found: ignore }

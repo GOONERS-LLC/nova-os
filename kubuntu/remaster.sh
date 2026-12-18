@@ -10,8 +10,8 @@ root="$work/root"
 
 xorriso -osirrox on -indev "$iso" \
   -extract /casper/filesystem.squashfs "$work/live.squashfs" -extract /md5sum.txt "$work/md5sum.txt" \
-  -extract /casper/initrd "$work/initrd" -extract /boot/grub/grub.cfg "$work/grub.cfg"
-chmod u+w "$work"/{md5sum.txt,initrd,grub.cfg}
+  -extract /casper/initrd "$work/initrd"
+chmod u+w "$work"/{md5sum.txt,initrd}
 comp=$(unsquashfs -s "$work/live.squashfs" | awk '/^Compression/{print $2}')
 unsquashfs -q -n -d "$root" "$work/live.squashfs"
 rm -f "$work/live.squashfs"
@@ -27,14 +27,7 @@ printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > "$root/etc/resolv.conf"
 bash "$here/payload.sh" "$root/tmp/nova" "$clipboard" "$settings"
 chroot "$root" /usr/bin/env NOVA_VERSION="${NOVA_VERSION:?}" /bin/bash /tmp/nova/kubuntu/apply.sh image
 
-# The boot screen of the stick: a second archive behind the initrd adds the theme to it.
-extra="$work/extra"; rm -rf "$extra"; mkdir -p "$extra/usr/share/plymouth/themes" "$extra/etc/plymouth"
-cp -r "$root/usr/share/plymouth/themes/nova-os" "$extra/usr/share/plymouth/themes/"
-printf "[Daemon]\nTheme=nova-os\n" > "$extra/etc/plymouth/plymouthd.conf"
-truncate -s %512 "$work/initrd"
-( cd "$extra" && find usr/share/plymouth etc/plymouth -print0 | LC_ALL=C sort -z | cpio --null -o -H newc --owner 0:0 --quiet ) >> "$work/initrd"
-sed -i -E "s/(Try or Install |Try |Install )?Kubuntu/Nova OS/g" "$work/grub.cfg"
-grep -q "Nova OS" "$work/grub.cfg"; cat "$work/grub.cfg"
+bash "$here/live-start.sh" "$work" "$root"
 
 rm -f "$root/etc/resolv.conf"
 mv "$root/etc/resolv.conf.nova" "$root/etc/resolv.conf"
@@ -63,7 +56,7 @@ rm -f "$out"
 xorriso -indev "$iso" -outdev "$out" \
   -compliance iso_9660_level=3 \
   -map "$work/live.squashfs" /casper/filesystem.squashfs \
-  -map "$work/initrd" /casper/initrd -map "$work/grub.cfg" /boot/grub/grub.cfg \
+  -map "$work/initrd" /casper/initrd -map "$work/grub.cfg" /boot/grub/grub.cfg -map "$work/grub-theme" /boot/grub/nova-os \
   -map "$work/md5sum.txt" /md5sum.txt \
   -boot_image any replay
 rm -f "$work/live.squashfs"
