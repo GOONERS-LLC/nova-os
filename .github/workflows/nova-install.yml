@@ -15,7 +15,7 @@ concurrency:
 jobs:
   install:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@v4
       - name: Tools
@@ -36,7 +36,7 @@ jobs:
         run: |
           sha256sum -c nova-os-kubuntu.iso.sha256
           sudo bash kubuntu/tests/install-disk.sh /mnt/disk.img
-          sudo chown "$USER" /mnt/disk.img; sudo chmod 666 /dev/kvm
+          sudo chown "$USER" /mnt/disk.img; sudo chmod 777 /mnt; sudo chmod 666 /dev/kvm
           cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
           bash kubuntu/tests/vm.sh install kubuntu/tests/install-live.sh 60m \
             -drive if=none,id=stick,format=raw,readonly=on,file=nova-os-kubuntu.iso -device qemu-xhci -device usb-storage,drive=stick,bootindex=1
@@ -50,6 +50,16 @@ jobs:
           sudo grep -E 'menuentry|set default|search' m/EFI/ubuntu/grub.cfg | head -20; sudo umount m
           sudo mount -o ro "${loop}p4" m && { sudo btrfs subvolume list m; sudo cat m/@/etc/fstab m/@/etc/nova-os/version; sudo umount m; }
           sudo losetup -d "$loop"
+      - uses: actions/download-artifact@v4
+        with: { name: clipboard-history, path: clipboard, run-id: "${{ steps.from.outputs.run }}", github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: nova-settings, path: settings, run-id: "${{ steps.from.outputs.run }}", github-token: "${{ github.token }}" }
+      - name: Start it, update it, break it, and let it rescue itself
+        run: |
+          rm nova-os-kubuntu.iso
+          bash kubuntu/tests/update-disk.sh /mnt/updates.img clipboard settings/nova-settings
+          bash kubuntu/tests/vm.sh installed kubuntu/tests/installed.sh 75m -drive if=virtio,format=raw,readonly=on,file=/mnt/updates.img
+          grep -aq "^NOVA-INSTALLED-PASS" installed.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

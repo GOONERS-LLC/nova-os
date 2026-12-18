@@ -90,3 +90,7 @@ jobs:
   boot:
     needs: iso
     uses: ./.github/workflows/nova-boot.yml
+
+  install:
+    needs: iso
+    uses: ./.github/workflows/nova-install.yml
