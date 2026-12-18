@@ -52,6 +52,7 @@ S
 cp "$src/tests/rescue-driver.sh" $m/opt/desk/driver; chmod 755 $m/opt/desk/driver
 printf '[Unit]\nAfter=multi-user.target\n[Service]\nExecStart=/opt/desk/driver\nStandardOutput=file:/dev/ttyS0\nStandardError=file:/dev/ttyS0\n[Install]\nWantedBy=graphical.target\n' > $m/etc/systemd/system/driver.service
 chroot $m systemctl enable desk driver nova-boot-check nova-first-start; chroot $m systemctl set-default graphical.target
+chroot $m systemctl mask serial-getty@ttyS0    # its sign-in prompt would hang up the line the driver writes to
 mkdir -p $m/var/lib/nova-os; touch $m/var/lib/nova-os/first-start-done
 # Payloads for the updates under test.
 pay() { local v=$1 body=$2 d; d=$(mktemp -d); mkdir -p "$d/kubuntu" "$m/home/rel/$v"; printf '#!/bin/bash\nset -e\n[ "$1" = update ]\n%s\n' "$body" > "$d/kubuntu/apply.sh"
