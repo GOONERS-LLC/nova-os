@@ -1,6 +1,6 @@
 #!/bin/bash
 # Boot check for the CI virtual machine, reported on the serial port: Linda runs and has the keys,
-# Alan speaks, Claude Desktop is there, and Linda reads the installer.
+# Alan speaks, Claude Desktop is there, Linda reads the installer, and the Nova OS scripts and keys work.
 out=/dev/ttyS0
 say() { echo "NOVA: $*" > "$out"; }
 finish() { echo "NOVA-SELFTEST-$1" > "$out"; sync; sleep 2; systemctl poweroff; exit 0; }
@@ -81,6 +81,81 @@ tail -n 15 /tmp/nova-install.log > "$out"
 installer=FAIL
 echo "$spoken" | grep -qiE "installer|calamares|welcome to" && installer=PASS
 say "installer read by Linda: $installer"
-sleep 10
-[ $base = PASS ] && [ $installer = PASS ] && finish PASS
+
+# Phase 3: the Nova OS scripts, shortcuts and wallpaper.
+pkill -x calamares; sleep 3
+scripts=PASS
+check() { if [ "$2" = 0 ]; then say "ok: $1"; else say "BAD: $1"; scripts=FAIL; fi; }
+until_ok() { local n=$1; shift; for _ in $(seq "$n"); do "$@" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
+keys() { echo "HOSTKEYS $*" > "$out"; }       # the CI host presses these on the virtual keyboard
+window() { pgrep -u "$user" -f "zenity.*$1"; }
+no_linda() { ! pgrep -u "$user" -f "share/linda/source/linda\.py"; }
+heard() { tail -n "+$mark" "$log" | grep -A1 -i speaking | grep -qi -- "$1"; }
+accel() { as_user gdbus call --session --dest org.kde.kglobalaccel --object-path "$1" --method "org.kde.kglobalaccel.$2" "${@:3}"; }
+inhibited() { as_user gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+  --method org.freedesktop.DBus.Properties.Get org.freedesktop.Notifications Inhibited | grep -q "$1"; }
+
+n=$(accel /kglobalaccel KGlobalAccel.allComponents | grep -o '/component/nova_[a-z0-9_]*' | sort -u | wc -l)
+say "Nova shortcuts registered: $n of $(ls /usr/share/kglobalaccel/nova-*.desktop | wc -l)"
+[ "$n" = "$(ls /usr/share/kglobalaccel/nova-*.desktop | wc -l)" ]; check "every Nova shortcut is registered" $?
+say "touchpad actions: $(accel /component/kcm_touchpad Component.shortcutNames 2>&1 | cut -c1-200)"
+accel /component/plasmashell Component.shortcutNames | grep -q 'toggle do not disturb'; check "Do Not Disturb action exists" $?
+echo "----- shortcuts as KDE holds them -----" > "$out"
+grep -E 'Edit Tiles|Grid View|cycle-panels|powerProfile|mic_mute|Next Keyboard Layout' "$home/.config/kglobalshortcutsrc" > "$out"
+
+keys meta_l-x; until_ok 20 window "Quick Link Menu"; check "Meta+X opens the quick link menu" $?
+mark=$(wc -l < "$log"); sleep 1; keys down
+until_ok 15 heard "power options\|search and run"; check "Linda reads the quick link menu" $?
+keys esc; sleep 2; pkill -u "$user" zenity
+keys alt-m; until_ok 15 test -e "/run/user/$uid/nova-mic-muted"; check "Alt+M mutes every microphone" $?
+keys alt-m; until_ok 15 test ! -e "/run/user/$uid/nova-mic-muted"; check "Alt+M again unmutes" $?
+keys ctrl-shift-esc; until_ok 30 pgrep -u "$user" -f plasma-systemmonitor; check "Ctrl+Shift+Escape opens the task manager" $?
+pkill -u "$user" -f plasma-systemmonitor
+mark=$(wc -l < "$log"); keys meta_l-b; sleep 4
+echo "----- spoken after Meta+B -----" > "$out"; tail -n "+$mark" "$log" | grep -A1 -i speaking | tail -8 > "$out"
+keys esc
+
+for d in "about-your-device:About This Device" "wellness-check:Nova OS Wellness" "novaos-goontionary --menu:Goontionary"; do
+  as_user ${d%%:*} >/dev/null 2>&1 & until_ok 20 window "${d##*:}"; sleep 3; window "${d##*:}" >/dev/null
+  check "${d%%:*} opens its window" $?; pkill -u "$user" zenity; sleep 1
+done
+
+as_user konsole -e sh -c 'echo HELLO NOVA SCREEN READER; sleep 60' >/dev/null 2>&1 &
+until_ok 20 pgrep -u "$user" -x konsole; sleep 3
+as_user ocr-snap screen >/dev/null 2>&1; sleep 1
+[ "$(as_user timeout 5 wl-paste -n | wc -w)" -gt 3 ]; check "ocr-snap reads the screen into the clipboard" $?
+say "OCR clipboard: $(as_user timeout 5 wl-paste -n | tr '\n' ' ' | cut -c1-200)"
+as_user screenshot; sleep 1
+as_user timeout 5 wl-paste -l | grep -q image/png; check "screenshot puts a picture in the clipboard" $?
+pkill -u "$user" konsole
+
+inhibited false; check "Do Not Disturb starts off" $?
+as_user do-not-disturb; until_ok 10 inhibited true; check "Do Not Disturb turns on" $?
+as_user do-not-disturb; until_ok 10 inhibited false; check "Do Not Disturb turns off" $?
+
+mark=$(wc -l < "$log"); as_user notify-send "Marmalade one" "with the notification reader"
+until_ok 20 heard "marmalade one"; check "Linda speaks a notification" $?; sleep 4   # a second reading would come now
+say "times spoken with the reader: $(tail -n "+$mark" "$log" | grep -A1 -i speaking | grep -ci 'marmalade one')"
+touch "$home/.config/nova-os/notify-speak.off"
+mark=$(wc -l < "$log"); as_user notify-send "Marmalade two" "without the notification reader"; sleep 8
+say "times spoken by Linda alone: $(tail -n "+$mark" "$log" | grep -A1 -i speaking | grep -ci 'marmalade two')"
+rm -f "$home/.config/nova-os/notify-speak.off"
+
+[ -S "/run/user/$uid/novaos-linda.sock" ]; check "Linda loaded the Nova OS add-on" $?
+[ -e "$home/.config/nova-os/wallpaper-set" ] && grep -rq NovaOS "$home/.config/plasma-org.kde.plasma.desktop-appletsrc"; check "wallpaper is set" $?
+[ -e /dev/shm/.novaos-startup-sound-played ]; check "start-up sound ran" $?
+pgrep -u "$user" -f 'mic-mute keep' >/dev/null; check "new microphones stay muted helper runs" $?
+systemd-inhibit --list --no-pager | grep -q "Nova OS"; check "shutdown sound is waiting" $?
+as_user game-mode; powerprofilesctl get | tee "$out" | grep -qE 'performance|balanced'; check "game-mode runs" $?
+as_user game-mode
+as_user env XDG_RUNTIME_DIR=/run/user/$uid systemctl --user is-active novaos-crash-watcher.timer wellness-check.timer >/dev/null; check "timers are on" $?
+grep -q '5 \* 1024 \* 1024 \* 1024' /usr/local/bin/nova-piper; check "speech cache limit is 5 GB" $?
+as_user novaos-diagnose >/dev/null 2>&1; [ -s "$home/Desktop/nova-os-report.txt" ]; check "problem report is written" $?
+as_user screen-reader-toggle
+until_ok 20 no_linda; check "the toggle turns Linda off" $?
+as_user screen-reader-toggle; until_ok 40 pgrep -u "$user" -f 'share/linda/source/linda\.py'; check "the toggle turns Linda on" $?
+say "failed user units: $(as_user systemctl --user --failed --no-legend --plain | awk '{print $1}' | tr '\n' ' ')"
+say "scripts: $scripts"
+
+[ $base = PASS ] && [ $installer = PASS ] && [ $scripts = PASS ] && finish PASS
 finish FAIL

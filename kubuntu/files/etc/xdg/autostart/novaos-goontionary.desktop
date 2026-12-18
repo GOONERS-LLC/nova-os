@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Goontionary of the day
+Exec=/usr/local/bin/novaos-goontionary --daily
+NoDisplay=true

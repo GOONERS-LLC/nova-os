@@ -1,0 +1,7 @@
+[Unit]
+Description=Nova OS crash watcher
+ConditionUser=!@system
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/novaos-crash-watcher

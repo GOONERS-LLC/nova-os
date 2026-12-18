@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Text Editor
+Exec=kate
+NoDisplay=true
+StartupNotify=false
+X-KDE-Shortcuts=Ctrl+Alt+O

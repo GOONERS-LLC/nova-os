@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Goontionary
+Comment=One random Goontionary entry
+Exec=/usr/local/bin/novaos-goontionary --menu
+Icon=accessories-dictionary
+Categories=Utility;

@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Plasma's Do Not Disturb on or off.
+exec gdbus call --session --dest org.kde.kglobalaccel --object-path /component/plasmashell \
+  --method org.kde.kglobalaccel.Component.invokeShortcut "toggle do not disturb" >/dev/null

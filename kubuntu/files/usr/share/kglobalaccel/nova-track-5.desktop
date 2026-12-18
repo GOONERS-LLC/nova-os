@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Spotify track 5
+Exec=/usr/local/bin/quick-actions track 2oBd6KgXMeh0alqHHli0J4
+NoDisplay=true
+StartupNotify=false
+X-KDE-Shortcuts=Alt+5

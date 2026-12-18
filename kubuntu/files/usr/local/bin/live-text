@@ -1,0 +1,3 @@
+#!/bin/sh
+# The text in the window in front, copied without reading it aloud.
+exec ocr-snap quiet

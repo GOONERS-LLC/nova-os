@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=About This Device
+Exec=/usr/local/bin/about-your-device
+NoDisplay=true
+StartupNotify=false
+X-KDE-Shortcuts=Meta+Pause

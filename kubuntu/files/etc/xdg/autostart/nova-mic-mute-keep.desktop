@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Keep new microphones muted
+Exec=/usr/local/bin/mic-mute keep
+NoDisplay=true

@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Says text through Linda, in Linda's own voice and after what Linda is already saying. When Linda is
+# not running, the text goes to Speech Dispatcher (Alan) instead.
+#   linda-speak [-w] [--] text...   speak (-w waits, only when Speech Dispatcher speaks)
+#   echo text | linda-speak         speak standard input
+#   linda-speak --stop              stop speech now
+wait=() stop="" args=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -w|--wait) wait=(-w) ;;
+    -S|--stop) stop=1 ;;
+    --) shift; args+=("$@"); break ;;
+    *) args+=("$1") ;;
+  esac
+  shift
+done
+text="${args[*]:-}"
+if [ -z "$text" ] && [ -z "$stop" ] && [ ! -t 0 ]; then text=$(cat); fi
+
+# Linda answers to Orca's name on the session bus, only while it runs.
+linda_on() {
+  gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+    --method org.freedesktop.DBus.NameHasOwner org.gnome.Orca.Service 2>/dev/null | grep -q true
+}
+
+if [ -n "$stop" ]; then
+  linda_on && gdbus call --session --dest org.gnome.Orca1.Service \
+    --object-path /org/gnome/Orca1/Service/SpeechManager \
+    --method org.gnome.Orca1.SpeechManager.InterruptSpeech false >/dev/null 2>&1
+  spd-say -S >/dev/null 2>&1
+  exit 0
+fi
+[ -n "$text" ] || exit 0
+if linda_on && gdbus call --session --dest org.gnome.Orca.Service --object-path /org/gnome/Orca/Service \
+    --method org.gnome.Orca.Service.PresentMessage "$text" >/dev/null 2>&1; then
+  exit 0
+fi
+exec spd-say "${wait[@]}" -- "$text"

@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Nova OS start-up sound
+Exec=/usr/local/bin/novaos-startup-sound
+NoDisplay=true

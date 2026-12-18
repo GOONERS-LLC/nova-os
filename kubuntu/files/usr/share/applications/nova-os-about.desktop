@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=About This Device
+Comment=Processor, memory, graphics, sound and Wi-Fi of this computer
+Exec=/usr/local/bin/about-your-device
+Icon=computer-laptop
+Categories=System;

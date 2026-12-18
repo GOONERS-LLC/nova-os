@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Linda off or on (Ctrl+Alt+N, Ctrl+Meta+Enter, Ctrl+Meta+O).
+#   screen-reader-toggle           off when it runs, on when it does not
+#   screen-reader-toggle restart   stop it and start it again (Ctrl+Meta+Alt+S)
+me=$(id -u)
+linda='share/linda/source/linda\.py'
+running() { pgrep -u "$me" -f "$linda" >/dev/null; }
+stop() {
+  pkill -u "$me" -f "$linda"
+  for _ in $(seq 30); do running || return 0; sleep 0.2; done
+  pkill -9 -u "$me" -f "$linda"
+}
+start() { setsid /usr/local/bin/linda >/dev/null 2>&1 < /dev/null & }
+case "${1:-toggle}" in
+  restart) running && stop; start ;;
+  toggle) if running; then stop; linda-speak -w "Screen reader off"; else start; fi ;;
+  *) echo "usage: screen-reader-toggle [restart]" >&2; exit 2 ;;
+esac

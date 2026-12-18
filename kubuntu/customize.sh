@@ -1,6 +1,7 @@
 #!/bin/bash
 # Runs inside the Kubuntu 26.04 live root file system (chroot), from remaster.sh.
-# Adds Linda (Nix), linda-keyd, Piper with Alan and the phrase cache, and Claude Desktop.
+# Adds Linda (Nix), linda-keyd, Piper with Alan and the phrase cache, Claude Desktop, and the small Nova OS
+# scripts with their shortcuts, sounds and wallpaper.
 set -euxo pipefail
 export LANG=C.UTF-8 HOME=/root DEBIAN_FRONTEND=noninteractive
 # The commit that passed the Fedora image's boot test on 2026-12-15.
@@ -29,8 +30,61 @@ apt-get purge -y orca
 
 # Nova files: scripts, services, speech module, Linda settings, autostart.
 cp -r --no-preserve=ownership /tmp/nova/files/. /
-chmod 755 /usr/local/bin/nova-piper /usr/local/bin/nova-selftest /usr/local/bin/nova-install /usr/local/bin/orca
 systemctl enable linda-keyd.service nova-selftest.service
+
+# --- Nova OS scripts, shortcuts, sounds and wallpaper --------------------------------------
+apt-get install -y --no-install-recommends zenity qpdf wl-clipboard playerctl brightnessctl gh \
+  tesseract-ocr tesseract-ocr-eng pulseaudio-utils power-profiles-daemon libnotify-bin pciutils git
+src=/tmp/nova/nixos
+# These run on KDE as they are. The ones that needed KDE versions are in kubuntu/files/usr/local/bin.
+for s in volume-up volume-down volume-mute mic-mute media-controls play-sound shortcut-sound \
+  low-power-mode game-mode camera-toggle dim-screen pdf-protect recently-used voice-switcher wellness-check \
+  novaos-goontionary novaos-startup-sound novaos-shutdown-sound novaos-activity-log novaos-diagnose; do
+  [ ! -e "/usr/local/bin/$s" ]
+  install -m755 "$src/scripts/$s.sh" "/usr/local/bin/$s"
+done
+sed -i 's#\$(readlink /run/current-system)#$(. /etc/os-release; echo "$PRETTY_NAME")#' \
+  /usr/local/bin/novaos-activity-log /usr/local/bin/novaos-diagnose
+find /usr/local/bin -maxdepth 1 -type f -exec chmod 755 {} +      # not the link to Linda in the Nix store
+# Nothing from NixOS, MATE or X11 may be left in them.
+if grep -lE '/run/current-system|/nix/store|nixos-rebuild|/org/mate|mate-|xdotool|xclip|maim|wmctrl|xprop|screen-reader-toggle\.sh' \
+  $(find /usr/local/bin -maxdepth 1 -type f); then exit 1; fi
+for f in /usr/local/bin/*; do if head -1 "$f" | grep -q bash; then bash -n "$f"; fi; done
+for c in zenity qpdf wl-copy playerctl brightnessctl tesseract pactl powerprofilesctl notify-send lspci spectacle \
+  konsole kate dolphin krunner systemsettings plasma-systemmonitor partitionmanager gdbus pw-play \
+  plasma-apply-wallpaperimage git gh; do command -v "$c" >/dev/null || { echo "missing: $c"; exit 1; }; done
+
+mkdir -p /usr/share/novaos /usr/share/sounds/nova /usr/share/wallpapers/NovaOS/contents/images
+cp "$src/files/goontionary.txt" /usr/share/novaos/
+cp -r --no-preserve=ownership "$src/files/sounds/." /usr/share/sounds/nova/
+cp "$src/files/wallpapers/default-wallpaper.png" /usr/share/wallpapers/NovaOS/contents/images/3840x2160.png
+# The sign-in screen and the lock screen show it too.
+[ -d /usr/share/sddm/themes/breeze ]
+printf '[General]\nbackground=/usr/share/wallpapers/NovaOS/contents/images/3840x2160.png\ntype=image\n' \
+  > /usr/share/sddm/themes/breeze/theme.conf.user
+printf '[Greeter][Wallpaper][org.kde.image][General]\nImage=file:///usr/share/wallpapers/NovaOS\n' \
+  > /etc/skel/.config/kscreenlockerrc
+
+# The keys KDE gives to these programs are changed in /etc/skel/.config/kglobalshortcutsrc by file name.
+for d in org.kde.krunner org.kde.plasma-systemmonitor org.kde.spectacle; do
+  ls /usr/share/kglobalaccel/$d.desktop /usr/share/applications/$d.desktop 2>/dev/null | grep -q .
+done
+mkdir -p /etc/systemd/user/timers.target.wants
+for t in novaos-crash-watcher wellness-check; do
+  ln -sf "/etc/systemd/user/$t.timer" "/etc/systemd/user/timers.target.wants/$t.timer"
+done
+
+# Linda's Nova OS add-on. Updates are in Discover here, and the restart key is another one.
+addon=/etc/skel/.config/linda/addons/novaos
+mkdir -p "$(dirname "$addon")"
+cp -r --no-preserve=ownership "$src/files/linda-addons/novaos" "$addon"
+p="$addon/globalPlugins/novaos/__init__.py"
+sed -i -e 's/\["nova-settings", "system"\]/["plasma-discover", "--mode", "update"]/' \
+  -e 's/Settings is not installed/Discover is not installed/' \
+  -e 's/Control Windows Shift R restarts Linda/Control Windows Alt S restarts Linda/' \
+  -e 's/Windows B goes to the dock, Windows T to the top bar\./Windows B goes to the panel./' "$p"
+grep -q plasma-discover "$p"; grep -q 'Control Windows Alt S' "$p"; grep -q 'goes to the panel' "$p"
+python3 -c 'import sys; compile(open(sys.argv[1]).read(), sys.argv[1], "exec")' "$p"
 
 # --- Linda (Nix flake) ---------------------------------------------------------------------
 mkdir -p /etc/nix

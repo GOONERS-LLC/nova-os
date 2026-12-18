@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/pdf;
+Actions=protect
+
+[Desktop Action protect]
+Name=Protect PDF with a password
+Icon=object-locked
+Exec=/usr/local/bin/pdf-protect %F

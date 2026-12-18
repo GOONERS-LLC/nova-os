@@ -7,7 +7,7 @@
 #   novaos-piper say <rate>   speak stdin; <rate> is Speech Dispatcher's -100..100. Used by the
 #                               "piper" Speech Dispatcher module (/etc/speech-dispatcher/modules/piper.conf)
 #
-# Where Piper lives (defaults: /opt/piper, made by fedora/customize.sh):
+# Where Piper lives (defaults: /opt/piper, made by kubuntu/customize.sh):
 #   NOVAOS_PIPER_PYTHON  a Python with piper-tts
 #   NOVAOS_PIPER_BIN     the piper command (direct fallback when no server answers)
 #   NOVAOS_PIPER_DIR     the voices directory
@@ -33,11 +33,14 @@ lock = threading.Lock()
 # Phrases said before are kept as audio, so menus, buttons, places and pages Linda has read once are
 # instant the next time. Short phrases only, up to CACHE_MAX bytes in all; the least recently used go.
 CACHE = os.path.join(os.path.expanduser("~/.cache/novaos/piper"), voice_name)
-CACHE_MAX = 2 * 1024 * 1024 * 1024  # 2 GB: about 20,000 phrases spoken instantly
+CACHE_MAX = 5 * 1024 * 1024 * 1024  # 5 GB: about 50,000 phrases spoken instantly
 CACHE_TEXT_MAX = 600
 try:
     os.makedirs(CACHE, exist_ok=True)
     cache_size = [sum(e.stat().st_size for e in os.scandir(CACHE) if e.is_file())]
+    # Never more than half of what the disk can spare. On the live stick the "disk" is memory.
+    disk = os.statvfs(CACHE)
+    CACHE_MAX = min(CACHE_MAX, (cache_size[0] + disk.f_bavail * disk.f_frsize) // 2)
 except OSError:          # no writable home: speak without remembering
     CACHE_TEXT_MAX = -1
     cache_size = [0]

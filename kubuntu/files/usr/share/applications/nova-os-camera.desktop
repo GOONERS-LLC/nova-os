@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Camera on or off
+Comment=Switch the webcam off or on for every app
+Exec=/usr/local/bin/camera-toggle
+Icon=camera-web
+Categories=System;

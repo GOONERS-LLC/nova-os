@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Accessibility settings
+Exec=systemsettings kcm_access
+NoDisplay=true
+StartupNotify=false
+X-KDE-Shortcuts=Meta+U

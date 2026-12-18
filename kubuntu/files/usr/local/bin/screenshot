@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Ctrl+Meta+F: the whole screen to the clipboard, through Spectacle.
+shot=$(mktemp --suffix=.png)
+trap 'rm -f "$shot"' EXIT
+if spectacle -b -n -f -o "$shot" >/dev/null 2>&1 && [ -s "$shot" ] && wl-copy -t image/png < "$shot"; then
+  play-sound Tink >/dev/null 2>&1 &
+  notify-send "Screenshot" "Full screenshot copied to clipboard"
+else
+  notify-send "Screenshot" "Could not take a screenshot"
+  exit 1
+fi

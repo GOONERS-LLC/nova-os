@@ -1,0 +1,24 @@
+[kmix]
+mic_mute=none,Microphone Mute\tMeta+Volume Mute,Mute Microphone
+
+[kwin]
+Edit Tiles=none,Meta+T,Toggle Tiles Editor
+Grid View=none,Meta+G,Toggle Grid View
+
+[org_kde_powerdevil]
+powerProfile=Battery,Battery\tMeta+B,Switch Power Profile
+
+[plasmashell]
+cycle-panels=Meta+B\tMeta+T\tMeta+Alt+P,Meta+Alt+P,Move keyboard focus between panels
+
+[services][org.kde.krunner.desktop]
+_launch=Alt+Space\tAlt+F2\tMeta+R\tMeta+S\tSearch
+
+[services][org.kde.plasma-systemmonitor.desktop]
+_launch=Meta+Esc\tCtrl+Shift+Esc
+
+[services][org.kde.spectacle.desktop]
+RecordRegion=none
+
+[KDE Keyboard Layout Switcher]
+Switch to Next Keyboard Layout=none,Meta+Alt+K,Switch to Next Keyboard Layout

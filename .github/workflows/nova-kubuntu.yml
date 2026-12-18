@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [ kubuntu ]
-    paths: [ 'kubuntu/**', '.github/workflows/nova-kubuntu.yml' ]
+    paths: [ 'kubuntu/**', 'nixos/scripts/**', 'nixos/files/**', '.github/workflows/nova-kubuntu.yml' ]
 
 concurrency:
   group: nova-kubuntu-${{ github.ref }}
@@ -39,6 +39,8 @@ jobs:
           bash -n kubuntu/remaster.sh
           bash -n kubuntu/customize.sh
           for f in kubuntu/files/usr/local/bin/*; do bash -n "$f"; done
+          command -v shellcheck >/dev/null || sudo apt-get install -y -qq shellcheck >/dev/null
+          shellcheck -S error -s bash kubuntu/*.sh kubuntu/files/usr/local/bin/*
 
       - name: Tools
         run: |
@@ -94,9 +96,22 @@ jobs:
             -device qemu-xhci -device usb-storage,drive=stick,bootindex=1 \
             -smbios type=11,value=io.systemd.credential:nova.selftest=1 \
             -device virtio-vga -display none -monitor unix:mon.sock,server,nowait \
+            -chardev socket,id=keys,path=keys.sock,server=on,wait=off -mon chardev=keys,mode=readline \
             -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd \
             -serial file:serial.log -no-reboot &
           vm=$!
+          # Presses the keys the self-test asks for on the serial port ("HOSTKEYS meta_l-x").
+          ( pressed=0
+            while kill -0 $vm 2>/dev/null; do
+              sleep 0.3
+              asked=$(grep -ac "^HOSTKEYS " serial.log 2>/dev/null || true)
+              while [ "$pressed" -lt "${asked:-0}" ]; do
+                pressed=$((pressed + 1))
+                for k in $(grep -a "^HOSTKEYS " serial.log | sed -n "${pressed}p" | tr -d "\r" | cut -d" " -f2-); do
+                  echo "sendkey $k 60" | socat - unix-connect:keys.sock >/dev/null 2>&1 || true; sleep 0.25
+                done
+              done
+            done ) &
           i=0
           while kill -0 $vm 2>/dev/null; do
             sleep 20; i=$((i + 1))

@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Nova OS shutdown sound
+Exec=/usr/local/bin/novaos-shutdown-sound
+NoDisplay=true

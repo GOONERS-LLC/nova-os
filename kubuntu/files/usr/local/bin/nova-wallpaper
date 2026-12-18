@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Sets the Nova OS wallpaper at the first sign-in of each account. A wallpaper chosen later stays.
+done="$HOME/.config/nova-os/wallpaper-set"
+[ -e "$done" ] && exit 0
+mkdir -p "$(dirname "$done")"
+for _ in $(seq 30); do
+  if plasma-apply-wallpaperimage /usr/share/wallpapers/NovaOS >/dev/null 2>&1; then touch "$done"; exit 0; fi
+  sleep 2
+done
+exit 1

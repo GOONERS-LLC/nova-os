@@ -1,0 +1,7 @@
+[Unit]
+Description=Nova OS daily wellness check
+ConditionUser=!@system
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/wellness-check

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Screenshot to the clipboard
+Exec=/usr/local/bin/screenshot
+NoDisplay=true
+StartupNotify=false
+X-KDE-Shortcuts=Meta+Ctrl+F

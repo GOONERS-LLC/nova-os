@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Quick actions from the Windows AutoHotkey script:  quick-actions <action>
+set -u
+open_url() { setsid -f xdg-open "$1" >/dev/null 2>&1; }
+run_or_web() { if command -v "$1" >/dev/null 2>&1; then setsid -f "$1" >/dev/null 2>&1; else open_url "$2"; fi; }
+case "${1:-}" in
+  track)   # a Spotify track: in the Spotify app when it is installed, else the web player
+    [ -n "${2:-}" ] || exit 2
+    if command -v spotify >/dev/null 2>&1; then open_url "spotify:track:$2"
+    else open_url "https://open.spotify.com/track/$2"; fi ;;
+  soundboard)
+    clip=/usr/share/sounds/nova/soundboard-clip.mp3
+    pkill -u "$(id -u)" -f "pw-play $clip"
+    setsid -f pw-play "$clip" >/dev/null 2>&1 ;;
+  spotify) run_or_web spotify "https://open.spotify.com/" ;;
+  discord) run_or_web discord "https://discord.com/app" ;;
+  steam)   run_or_web steam "https://store.steampowered.com/" ;;
+  youtube) open_url "https://www.youtube.com/" ;;
+  github)  open_url "https://github.com/" ;;
+  john-lewis) open_url "https://www.johnlewis.com/" ;;
+  *) echo "usage: quick-actions track <id>|soundboard|spotify|discord|steam|youtube|github|john-lewis" >&2; exit 2 ;;
+esac

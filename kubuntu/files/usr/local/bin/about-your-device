@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# About This Device (Meta+Pause): the computer's hardware in a window Linda can read line by line.
+or() { if [ -n "$1" ]; then echo "$1"; else echo "$2"; fi; }
+pci() { lspci 2>/dev/null | grep -iE "$1" | head -1 | cut -d: -f3- | sed 's/^ //'; }
+os=$(. /etc/os-release; echo "$PRETTY_NAME")
+cpu=$(grep -m1 "model name" /proc/cpuinfo | cut -d: -f2 | sed 's/^ //')
+memory=$(free -h | awk '/^Mem:/ {print $3 " used of " $2}')
+disk=$(df -h / | awk 'NR==2 {print $5 " used of " $2}')
+# The card behind the wireless interface: Intel chips list their own "Network controller" even when
+# the Wi-Fi card is another make, so the first lspci match can be wrong.
+wifi=""
+for w in /sys/class/net/*/wireless; do
+  [ -d "$w" ] || continue
+  wifi=$(lspci -s "$(basename "$(readlink -f "${w%/wireless}/device")")" 2>/dev/null | cut -d: -f3- | sed 's/^ //')
+  [ -n "$wifi" ] && break
+done
+present() { for f in "$@"; do [ -e "$f" ] && { echo yes; return; }; done; echo no; }
+touchpad=no; grep -qi touchpad /proc/bus/input/devices && touchpad=yes
+zenity --text-info --title="About This Device" --width=520 --height=520 <<T
+Nova OS on $os
+Computer name: $(hostname)
+Processor: $(or "$cpu" unknown), $(nproc) cores
+Memory: $memory
+Storage: $disk
+Graphics: $(or "$(pci 'vga|3d|display')" unknown)
+Sound: $(or "$(pci audio)" unknown)
+Wi-Fi: $(or "$wifi" none)
+Keyboard backlight: $(present /sys/class/leds/*kbd_backlight)
+Camera: $(present /sys/class/video4linux/video*)
+Touchpad: $touchpad
+On for: $(uptime -p | sed 's/^up //')
+Kernel: $(uname -r)
+T

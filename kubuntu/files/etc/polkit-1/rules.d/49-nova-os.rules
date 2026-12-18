@@ -1,0 +1,21 @@
+// camera-toggle: the sudo group may load and unload the webcam driver without a password.
+// Only these exact command lines, because a looser match would let "modprobe -C <file>" run as root.
+polkit.addRule(function(action, subject) {
+  if (action.id != "org.freedesktop.policykit.exec") return;
+  var program = action.lookup("program");
+  var line = action.lookup("command_line");
+  if ((program == "/usr/sbin/modprobe" || program == "/sbin/modprobe") &&
+      (line == program + " uvcvideo" || line == program + " -r uvcvideo") &&
+      subject.isInGroup("sudo") && subject.local && subject.active) {
+    return polkit.Result.YES;
+  }
+});
+// game-mode: the sudo group may stop and start printing without a password.
+polkit.addRule(function(action, subject) {
+  var verb = action.lookup("verb");
+  if (action.id == "org.freedesktop.systemd1.manage-units" && action.lookup("unit") == "cups.service" &&
+      (verb == "stop" || verb == "start") &&
+      subject.isInGroup("sudo") && subject.local && subject.active) {
+    return polkit.Result.YES;
+  }
+});

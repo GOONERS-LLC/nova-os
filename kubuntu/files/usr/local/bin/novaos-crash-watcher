@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# A notification when programs have crashed since the last check (Ubuntu keeps crashes in /var/crash).
+# Runs from a user timer every 30 minutes.
+state="${XDG_STATE_HOME:-$HOME/.local/state}/novaos/last-crash-check"
+mkdir -p "$(dirname "$state")"
+[ -e "$state" ] || touch "$state"
+new=$(find /var/crash -maxdepth 1 -name '*.crash' -newer "$state" 2>/dev/null | wc -l)
+touch "$state"
+if [ "$new" -gt 0 ]; then
+  notify-send -i dialog-warning "Nova OS" "$new program crash(es) recorded. Press Meta+Shift+R to make a problem report."
+fi

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Game Mode
+Comment=Full speed for games; run it again to go back
+Exec=/usr/local/bin/game-mode
+Icon=applications-games
+Categories=System;

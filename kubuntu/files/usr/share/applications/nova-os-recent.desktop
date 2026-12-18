@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Recently Used Files
+Comment=Open one of your last ten files
+Exec=/usr/local/bin/recently-used
+Icon=document-open-recent
+Categories=Utility;

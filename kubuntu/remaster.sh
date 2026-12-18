@@ -25,6 +25,9 @@ printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > "$root/etc/resolv.conf"
 
 mkdir -p "$root/tmp/nova"
 cp -r "$here/files" "$here/customize.sh" "$root/tmp/nova/"
+# The small Nova OS scripts, sounds and wallpaper that KDE uses as they are (listed in customize.sh).
+mkdir -p "$root/tmp/nova/nixos"
+cp -r "$here/../nixos/scripts" "$here/../nixos/files" "$root/tmp/nova/nixos/"
 chroot "$root" /bin/bash /tmp/nova/customize.sh
 
 rm -f "$root/etc/resolv.conf"

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Game Mode
+Exec=/usr/local/bin/game-mode
+NoDisplay=true
+StartupNotify=false
+X-KDE-Shortcuts=Meta+G

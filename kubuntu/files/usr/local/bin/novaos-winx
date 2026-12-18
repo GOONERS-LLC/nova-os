@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Meta+X: the quick link menu, like right-clicking Start on Windows.
+#   novaos-winx            show the menu
+#   novaos-winx <action>   run one entry directly (e.g. task-manager)
+set -u
+launch() { setsid -f "$@" >/dev/null 2>&1; }
+leave() { gdbus call --session --dest org.kde.LogoutPrompt --object-path /LogoutPrompt --method "org.kde.LogoutPrompt.$1" >/dev/null; }
+run() {
+  case "$1" in
+    apps|search|run) launch krunner ;;
+    power)         launch systemsettings kcm_powerdevilprofilesconfig ;;
+    system)        launch about-your-device ;;
+    network)       launch systemsettings kcm_networkmanagement ;;
+    disks)         launch partitionmanager ;;
+    terminal)      launch konsole ;;
+    task-manager)  launch plasma-systemmonitor ;;
+    settings)      launch systemsettings ;;
+    files)         launch dolphin ;;
+    lock)          loginctl lock-session ;;
+    sign-out)      leave promptLogout ;;
+    shut-down)     leave promptAll ;;
+    desktop)       gdbus call --session --dest org.kde.kglobalaccel --object-path /component/kwin \
+                     --method org.kde.kglobalaccel.Component.invokeShortcut "Show Desktop" >/dev/null ;;
+    *) return 1 ;;
+  esac
+}
+if [ $# -gt 0 ]; then run "$1"; exit $?; fi
+choice=$(zenity --list --title="Quick Link Menu" --width=360 --height=560 \
+  --text="Choose an item (arrow keys, then Enter):" --hide-header \
+  --column=id --column=Item --hide-column=1 --print-column=1 \
+  search "Search and run" \
+  power "Power options" \
+  system "System (about this device)" \
+  network "Network connections" \
+  disks "Disk management" \
+  terminal "Terminal" \
+  task-manager "Task Manager" \
+  settings "Settings" \
+  files "File Explorer" \
+  lock "Lock" \
+  sign-out "Sign out" \
+  shut-down "Shut down or restart" \
+  desktop "Desktop" 2>/dev/null) || exit 0
+run "${choice%%|*}"

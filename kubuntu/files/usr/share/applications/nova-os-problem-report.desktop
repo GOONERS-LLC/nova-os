@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Problem Report
+Comment=Save what is going on to a report on the Desktop and a USB stick
+Exec=/usr/local/bin/novaos-diagnose
+Icon=dialog-information
+Categories=System;

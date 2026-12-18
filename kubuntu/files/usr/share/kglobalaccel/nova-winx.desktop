@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Quick link menu
+Exec=/usr/local/bin/novaos-winx
+NoDisplay=true
+StartupNotify=false
+X-KDE-Shortcuts=Meta+X

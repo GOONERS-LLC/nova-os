@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Meta+O: reads the text in the window in front aloud (tesseract) and copies it to the clipboard.
+# For pictures of text, scanned PDFs and apps Linda cannot read.
+#   ocr-snap            the window in front
+#   ocr-snap screen     the whole screen
+#   ocr-snap <image>    an image file
+#   ocr-snap quiet      the window in front, copied without reading it aloud (live-text)
+set -u
+shot=$(mktemp --suffix=.png)
+trap 'rm -f "$shot"' EXIT
+mode="${1:-window}"
+case "$mode" in
+  window|quiet) spectacle -b -n -a -o "$shot" >/dev/null 2>&1 ;;
+  screen) spectacle -b -n -f -o "$shot" >/dev/null 2>&1 ;;
+  *) [ -f "$mode" ] || { linda-speak "No such image"; exit 1; }; cp "$mode" "$shot" ;;
+esac
+[ -s "$shot" ] || { linda-speak "Could not take a picture of the screen"; exit 1; }
+[ "$mode" = quiet ] || linda-speak "Reading text"
+text=$(tesseract "$shot" stdout -l eng 2>/dev/null | sed '/^[[:space:]]*$/d')
+[ -n "$text" ] || { linda-speak "No text found"; exit 0; }
+printf '%s\n' "$text" | wl-copy
+if [ "$mode" = quiet ]; then linda-speak "Text copied"
+else linda-speak "$(printf '%s\n' "$text" | wc -w) words, copied. $text"; fi
