@@ -6,7 +6,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends plasma-desktop plasma-workspace kwin-wayland kwin-style-aurorae kwin-style-breeze \
   kde-style-breeze breeze-icon-theme breeze-cursor-theme fonts-inter kate konsole dolphin kde-spectacle dbus-user-session dbus-x11 \
-  libglib2.0-bin python3-gi gir1.2-atspi-2.0 at-spi2-core libgl1-mesa-dri qml6-module-org-kde-taskmanager 2>&1 | tail -n 3 || true
+  libglib2.0-bin python3-gi gir1.2-atspi-2.0 at-spi2-core libgl1-mesa-dri > /out/apt.log 2>&1 || { tail -n 20 /out/apt.log; exit 1; }
 command -v plasmashell kwin_wayland spectacle konsole >/dev/null
 cp -r --no-preserve=ownership /src/kubuntu/files/usr/share/. /usr/share/
 cp -r --no-preserve=ownership /src/kubuntu/files/etc/xdg/kdeglobals /etc/xdg/
