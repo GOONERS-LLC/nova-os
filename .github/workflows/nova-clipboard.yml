@@ -40,7 +40,7 @@ jobs:
       - name: Build
         working-directory: nixos/apps/clipboard-history
         run: |
-          cargo build --release
+          cargo build --release --locked
           mkdir -p out
           cp target/release/clipboard-history target/release/ch Cargo.lock out/
           ldd out/clipboard-history | grep 'not found' && exit 1 || true

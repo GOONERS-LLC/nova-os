@@ -6,7 +6,7 @@ name: Nova OS Kubuntu ISO
 on:
   workflow_dispatch:
   push:
-    branches: [ kubuntu ]
+    branches: [ kubuntu, kubuntu-next ]
     paths: [ 'kubuntu/**', 'nixos/scripts/**', 'nixos/files/**', 'nixos/apps/nova-audio/**', 'nixos/apps/clipboard-history/**', '.github/workflows/nova-kubuntu.yml' ]
 
 concurrency:
