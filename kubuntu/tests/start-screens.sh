@@ -16,3 +16,11 @@ bash "$repo/kubuntu/live-start.sh" "$w" "$r"
 grub-script-check "$w/grub.cfg"
 xorriso -indev "$iso" -outdev "$out" -compliance iso_9660_level=3 -map "$w/initrd" /casper/initrd \
   -map "$w/grub.cfg" /boot/grub/grub.cfg -map "$w/grub-theme" /boot/grub/nova-os -boot_image any replay
+# The same stick, but its menu says what each step of the theme does.
+{ echo 'set pager=0'; echo 'echo "root=$root prefix=$prefix cfg=$config_file lockdown=$lockdown shim=$shim_lock"'; echo 'ls /boot/grub/nova-os/'
+  sed -n '/^set default/,/^menuentry/p' "$w/grub.cfg" | sed '$d' | while IFS= read -r line; do
+    case "$line" in '  insmod'*|'  terminal_output'*|'  set theme'*|loadfont*|'  for f'*) echo "echo 'step: $(echo "$line" | tr -d "'\"")'"; echo "$line"; echo 'echo "  result $?"' ;; *) echo "$line" ;; esac
+  done
+  echo 'echo "theme=$theme gfxmode=$gfxmode"'; echo 'videoinfo'; echo 'sleep 60'; } > "$w/debug.cfg"
+cat "$w/debug.cfg"; grub-script-check "$w/debug.cfg"
+xorriso -indev "$out" -outdev "${out%.iso}-debug.iso" -compliance iso_9660_level=3 -map "$w/debug.cfg" /boot/grub/grub.cfg -boot_image any replay
