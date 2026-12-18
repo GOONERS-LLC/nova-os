@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Nova OS" }],
+        "Category": "Windows and Tasks",
+        "Description": "The Nova OS dock: apps you keep in it, and the ones that are open",
+        "Icon": "nova-os",
+        "Id": "org.novaos.dock",
+        "License": "GPL-2.0-or-later",
+        "Name": "Nova Dock",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

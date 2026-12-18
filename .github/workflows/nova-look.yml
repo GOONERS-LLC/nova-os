@@ -1,0 +1,34 @@
+# The Nova OS look, drawn in a Kubuntu 26.04 container: quick, needs no ISO. Pictures are in "nova-look".
+name: Nova look
+on:
+  workflow_dispatch:
+  push:
+    branches: [ kubuntu-nova ]
+    paths: [ 'kubuntu/files/usr/share/**', 'kubuntu/files/etc/xdg/kdeglobals', 'kubuntu/files/usr/local/bin/nova-desktop', 'kubuntu/tests/look-*', '.github/workflows/nova-look.yml' ]
+concurrency:
+  group: nova-look-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the files
+        run: |
+          sudo apt-get install -y -qq libxml2-utils >/dev/null
+          find kubuntu/files -name '*.svg' -print0 | xargs -0 xmllint --noout
+          find kubuntu/files -name '*.json' -print0 | xargs -0 -n1 python3 -m json.tool >/dev/null
+          for f in kubuntu/tests/*.sh kubuntu/files/usr/local/bin/*; do bash -n "$f"; done
+      - name: Draw the desktop
+        run: |
+          mkdir out && chmod 777 out
+          docker run --rm --shm-size=1g -v "$PWD:/src:ro" -v "$PWD/out:/out" ubuntu:26.04 bash /src/kubuntu/tests/look-container.sh
+      - name: What happened
+        if: always()
+        run: grep -hE '^(ok|BAD):' out/session.log || tail -n 60 out/kwin.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: nova-look, path: out, if-no-files-found: ignore }

@@ -1,0 +1,24 @@
+#!/bin/bash
+# Draws the Nova OS desktop in a Kubuntu 26.04 container, without an ISO (see nova-look.yml).
+# /src is the repository, /out takes the pictures and logs.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -y -qq --no-install-recommends plasma-desktop plasma-workspace kwin-wayland kwin-style-aurorae kwin-style-breeze \
+  kde-style-breeze breeze-icon-theme breeze-cursor-theme fonts-inter kate konsole dolphin kde-spectacle dbus-user-session dbus-x11 \
+  libglib2.0-bin python3-gi gir1.2-atspi-2.0 at-spi2-core libgl1-mesa-dri qml6-module-org-kde-taskmanager 2>&1 | tail -n 3 || true
+command -v plasmashell kwin_wayland spectacle konsole >/dev/null
+cp -r --no-preserve=ownership /src/kubuntu/files/usr/share/. /usr/share/
+cp -r --no-preserve=ownership /src/kubuntu/files/etc/xdg/kdeglobals /etc/xdg/
+install -m755 /src/kubuntu/files/usr/local/bin/nova-desktop /usr/local/bin/
+install -Dm644 /src/nixos/files/wallpapers/default-wallpaper.png /usr/share/wallpapers/NovaOS/contents/images/3840x2160.png
+gtk-update-icon-cache -qf /usr/share/icons/hicolor 2>/dev/null || true
+useradd -m nova
+install -d -o nova -m 700 /run/user/1500
+chown nova /out
+runuser -u nova -- env XDG_RUNTIME_DIR=/run/user/1500 HOME=/home/nova QT_QPA_PLATFORM=wayland \
+  XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 XDG_SESSION_TYPE=wayland LANG=C.UTF-8 \
+  QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 KWIN_COMPOSE=O2 LIBGL_ALWAYS_SOFTWARE=1 \
+  dbus-run-session -- timeout 600 kwin_wayland --virtual --width 1920 --height 1200 --xwayland --no-lockscreen \
+  --exit-with-session "bash /src/kubuntu/tests/look-session.sh" > /out/kwin.log 2>&1 || true
+[ -e /out/PASS ]

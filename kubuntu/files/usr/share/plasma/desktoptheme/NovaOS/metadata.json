@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "Nova OS" }],
+        "Description": "Clear dock and a glass menu bar",
+        "EnabledByDefault": true,
+        "Id": "NovaOS",
+        "License": "GPL-2.0-or-later",
+        "Name": "Nova OS",
+        "Version": "1.0"
+    },
+    "X-Plasma-API": "5.0"
+}

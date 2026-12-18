@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="140" height="20">
+<g id="active-center" transform="translate(0 0)"><rect width="20" height="20" fill="#000" fill-opacity="0"/><circle cx="10" cy="10" r="7" fill="#28c840"/><g stroke="#000" stroke-opacity="0.6" stroke-width="1.6" stroke-linecap="round" fill="none"></g></g>
+<g id="hover-center" transform="translate(24 0)"><rect width="20" height="20" fill="#000" fill-opacity="0"/><circle cx="10" cy="10" r="7" fill="#28c840"/><g stroke="#000" stroke-opacity="0.6" stroke-width="1.6" stroke-linecap="round" fill="none"><path d="M6.6 10h6.8"/></g></g>
+<g id="pressed-center" transform="translate(48 0)"><rect width="20" height="20" fill="#000" fill-opacity="0"/><circle cx="10" cy="10" r="7" fill="#28c840"/><g stroke="#000" stroke-opacity="0.6" stroke-width="1.6" stroke-linecap="round" fill="none"><path d="M6.6 10h6.8"/></g></g>
+<g id="inactive-center" transform="translate(72 0)"><rect width="20" height="20" fill="#000" fill-opacity="0"/><circle cx="10" cy="10" r="7" fill="#5a5a62"/><g stroke="#000" stroke-opacity="0.6" stroke-width="1.6" stroke-linecap="round" fill="none"></g></g>
+<g id="deactivated-center" transform="translate(96 0)"><rect width="20" height="20" fill="#000" fill-opacity="0"/><circle cx="10" cy="10" r="7" fill="#5a5a62"/><g stroke="#000" stroke-opacity="0.6" stroke-width="1.6" stroke-linecap="round" fill="none"></g></g>
+</svg>
