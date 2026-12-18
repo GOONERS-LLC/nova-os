@@ -28,6 +28,10 @@ cp -r "$here/files" "$here/customize.sh" "$root/tmp/nova/"
 # The small Nova OS scripts, sounds and wallpaper that KDE uses as they are (listed in customize.sh).
 mkdir -p "$root/tmp/nova/nixos"
 cp -r "$here/../nixos/scripts" "$here/../nixos/files" "$root/tmp/nova/nixos/"
+mkdir -p "$root/tmp/nova/nixos/apps"
+cp -r "$here/../nixos/apps/nova-audio" "$here/../nixos/apps/clipboard-history" "$root/tmp/nova/nixos/apps/"
+# Clipboard History, built by .github/workflows/nova-clipboard.yml.
+cp -r "$here/../clipboard" "$root/tmp/nova/"
 chroot "$root" /bin/bash /tmp/nova/customize.sh
 
 rm -f "$root/etc/resolv.conf"

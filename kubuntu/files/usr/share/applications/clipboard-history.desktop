@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Clipboard History
+GenericName=Clipboard manager
+Comment=Everything you copied, with search, pinning and encryption
+Exec=/usr/local/bin/clipboard-history
+Icon=clipboard-history
+Terminal=false
+Categories=Utility;
+Keywords=clipboard;copy;paste;history;

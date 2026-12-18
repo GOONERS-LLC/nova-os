@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Soundboard
+GenericName=Clips for calls and games
+Comment=Clips that play to your speakers and into your microphone
+Exec=/usr/local/bin/nova-soundboard
+Icon=audio-x-generic
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=soundboard;clips;sounds;discord;call;game;microphone;

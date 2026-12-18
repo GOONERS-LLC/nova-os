@@ -151,6 +151,57 @@ as_user game-mode
 as_user env XDG_RUNTIME_DIR=/run/user/$uid systemctl --user is-active novaos-crash-watcher.timer wellness-check.timer >/dev/null; check "timers are on" $?
 grep -q '5 \* 1024 \* 1024 \* 1024' /usr/local/bin/nova-piper; check "speech cache limit is 5 GB" $?
 as_user novaos-diagnose >/dev/null 2>&1; [ -s "$home/Desktop/nova-os-report.txt" ]; check "problem report is written" $?
+
+# Phase 4: the Nova apps.
+window_open() { as_user timeout 20 python3 - "$1" <<'PY'
+import sys, gi
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi
+want, desktop = sys.argv[1].lower(), Atspi.get_desktop(0)
+for i in range(desktop.get_child_count()):
+    app = desktop.get_child_at_index(i)
+    for j in range(app.get_child_count() if app else 0):
+        w = app.get_child_at_index(j)
+        if w and want in (w.get_name() or "").lower() and w.get_state_set().contains(Atspi.StateType.ACTIVE):
+            sys.exit(0)
+sys.exit(1)
+PY
+}
+keys meta_l-v
+pgrep -u "$user" -x clipboard-histo >/dev/null; check "Clipboard History runs from sign-in" $?
+until_ok 10 window_open "clipboard history"; check "Meta+V opens Clipboard History in front" $?
+say "Klipper's key: $(grep show-on-mouse-pos "$home/.config/kglobalshortcutsrc")"
+mark=$(wc -l < "$log"); keys tab; sleep 3
+echo "----- spoken in Clipboard History -----" > "$out"; tail -n "+$mark" "$log" | grep -A1 -i speaking | tail -8 > "$out"
+keys esc; sleep 1
+! window_open "clipboard history"; check "Escape closes Clipboard History" $?
+# Two copies from another program, one right after the other: both must be kept.
+for w in "first marmalade copy" "second marmalade copy"; do
+  as_user gdbus call --session --dest org.kde.klipper --object-path /klipper --method org.kde.klipper.klipper.setClipboardContents "$w" >/dev/null; sleep 1
+done
+until_ok 15 sh -c "HOME='$home' runuser -u '$user' -- env HOME='$home' /usr/local/bin/ch list | grep -q 'second marmalade'"
+check "Clipboard History keeps a copy" $?
+as_user ch list 2>&1 | grep -q "first marmalade"; check "Clipboard History keeps two quick copies" $?
+
+until_ok 20 as_user pactl get-default-source
+as_user novaos-soundboard status > "$out" 2>&1; as_user novaos-sound status > "$out" 2>&1
+as_user novaos-soundboard status | grep -q 'graph: up'; check "soundboard is connected" $?
+as_user pactl list short sources | grep -q nova_mic; check "calls can record the soundboard microphone" $?
+as_user novaos-sound status | grep -q '(running)'; check "Louder runs" $?
+as_user novaos-soundboard noise medium; as_user novaos-soundboard voice robot; sleep 3
+as_user novaos-soundboard status | grep -q 'filter: running'; check "voice effects and noise cancelling run" $?
+as_user novaos-soundboard noise off; as_user novaos-soundboard voice normal
+as_user novaos-soundboard play 1; sleep 1; as_user pactl list sink-inputs | grep -q pw-play; check "a clip plays" $?
+as_user novaos-soundboard stop
+
+for a in "nova-audio:Audio Centre" "nova-soundboard:Soundboard" "nova-soundpad:Soundboard" "novaculator:Calculator" "novaplayer:Player"; do
+  mark=$(wc -l < "$log"); as_user "${a%%:*}" >/tmp/app.log 2>&1 &
+  until_ok 30 window_open "${a##*:}"; r=$?; check "${a%%:*} opens and Linda can read it" $r
+  [ $r = 0 ] || tail -n 8 /tmp/app.log > "$out"
+  sleep 2; say "spoken in ${a%%:*}: $(tail -n "+$mark" "$log" | grep -A1 -i speaking | grep "\['" | tr '\n' ' ' | cut -c1-300)"
+  pkill -u "$user" -f "/usr/local/bin/${a%%:*}|/opt/${a%%:*}"; sleep 1
+done
+
 as_user screen-reader-toggle
 until_ok 20 no_linda; check "the toggle turns Linda off" $?
 as_user screen-reader-toggle; until_ok 40 pgrep -u "$user" -f 'share/linda/source/linda\.py'; check "the toggle turns Linda on" $?

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs inside the Kubuntu 26.04 live root file system (chroot), from remaster.sh.
-# Adds Linda (Nix), linda-keyd, Piper with Alan and the phrase cache, Claude Desktop, and the small Nova OS
-# scripts with their shortcuts, sounds and wallpaper.
+# Adds Linda (Nix), linda-keyd, Piper with Alan and the phrase cache, Claude Desktop, the Nova apps, and
+# the small Nova OS scripts with their shortcuts, sounds and wallpaper.
 set -euxo pipefail
 export LANG=C.UTF-8 HOME=/root DEBIAN_FRONTEND=noninteractive
 # The commit that passed the Fedora image's boot test on 2026-12-15.
@@ -85,6 +85,52 @@ sed -i -e 's/\["nova-settings", "system"\]/["plasma-discover", "--mode", "update
   -e 's/Windows B goes to the dock, Windows T to the top bar\./Windows B goes to the panel./' "$p"
 grep -q plasma-discover "$p"; grep -q 'Control Windows Alt S' "$p"; grep -q 'goes to the panel' "$p"
 python3 -c 'import sys; compile(open(sys.argv[1]).read(), sys.argv[1], "exec")' "$p"
+
+# --- Nova apps: Audio Centre, Soundboard, Clipboard History, Calculator, Player -------------
+apt-get install -y --no-install-recommends swh-plugins gstreamer1.0-plugins-base-apps gir1.2-gtk-3.0 file unzip \
+  libxdo3 libayatana-appindicator3-1 libgtk-3-0t64 libxkbcommon-x11-0 libxcursor1 libxi6 libxrandr2 libgl1 libegl1
+for n in novaos-sound novaos-soundboard novaos-settings-helper; do
+  install -m755 "$src/scripts/$n.sh" "/usr/local/bin/$n"
+done
+cp "$src/files/novaos-louder.conf" /usr/share/novaos/
+install -m755 "$src/apps/nova-audio/nova_audio.py" /usr/local/bin/nova-audio
+install -m755 "$src/apps/nova-audio/nova_soundboard.py" /usr/local/bin/nova-soundboard
+install -m755 "$src/apps/nova-audio/nova_soundpad.py" /usr/local/bin/nova-soundpad
+for f in nova-audio nova-soundboard nova-soundpad; do
+  python3 -c 'import sys; compile(open(sys.argv[1]).read(), sys.argv[1], "exec")' "/usr/local/bin/$f"
+done
+for p in fast_lookahead_limiter_1913 sc4_1882 am_pitchshift_1433; do [ -f "/usr/lib/ladspa/$p.so" ]; done
+# Noise cancelling for the microphone (RNNoise), which Ubuntu does not package.
+curl -fL --retry 5 -o /tmp/rnnoise.zip \
+  https://github.com/werman/noise-suppression-for-voice/releases/download/v1.22/linux-rnnoise.zip
+echo "df97df45a4ce81709ec20db75d3f771e4fcad33c5b863d1c29a87e9a49f186aa  /tmp/rnnoise.zip" | sha256sum -c -
+unzip -q /tmp/rnnoise.zip -d /tmp/rnnoise
+install -Dm644 "$(find /tmp/rnnoise -name librnnoise_ladspa.so -print -quit)" /usr/lib/rnnoise-ladspa/librnnoise_ladspa.so
+
+install -m755 /tmp/nova/clipboard/clipboard-history /tmp/nova/clipboard/ch /usr/local/bin/
+[ -z "$(ldd /usr/local/bin/clipboard-history | grep 'not found' || true)" ]
+icons=/usr/share/icons/hicolor/scalable/apps
+mkdir -p "$icons"
+cp "$src/apps/clipboard-history/clipboard-history.svg" "$src/files/icons/novaculator.svg" \
+  "$src/files/icons/novaplayer.svg" "$icons/"
+
+# One Electron for both Electron apps, at the version they were written for.
+curl -fL --retry 5 -o /tmp/electron.zip \
+  https://github.com/electron/electron/releases/download/v42.11.18/electron-v42.11.18-linux-x64.zip
+echo "c703693e5df41a413dd0464888bbabc8537a7000fb6d6e4f027fea0e90481a96  /tmp/electron.zip" | sha256sum -c -
+mkdir -p /opt/nova-electron
+unzip -q /tmp/electron.zip -d /opt/nova-electron
+chown root:root /opt/nova-electron/chrome-sandbox && chmod 4755 /opt/nova-electron/chrome-sandbox
+[ -z "$(ldd /opt/nova-electron/electron | grep 'not found' || true)" ]
+while read -r name repo rev; do
+  mkdir -p "/opt/$name"
+  curl -fL --retry 5 "https://github.com/demon-of-fire/$repo/archive/$rev.tar.gz" | tar -xz -C "/opt/$name" --strip-components=1
+  [ -f "/opt/$name/main.js" ]
+done <<'APPS'
+novaculator accessable-calculator 09f5cc4bdcbef6b1d5e3a962a405e8c3a019467e
+novaplayer accessible-media-player eba52a816caca9acec960fd8ca7b6bea0827269d
+APPS
+rm -rf /tmp/rnnoise /tmp/rnnoise.zip /tmp/electron.zip
 
 # --- Linda (Nix flake) ---------------------------------------------------------------------
 mkdir -p /etc/nix

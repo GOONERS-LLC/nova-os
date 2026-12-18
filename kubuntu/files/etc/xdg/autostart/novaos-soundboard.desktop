@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Nova OS soundboard
+Exec=/usr/local/bin/novaos-soundboard watch
+NoDisplay=true

@@ -1,0 +1,10 @@
+[1]
+Description=Clipboard History comes to the front when its key opens it
+fsplevel=0
+fsplevelrule=2
+wmclass=clipboard-history
+wmclassmatch=2
+
+[General]
+count=1
+rules=1

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Soundboard popup
+Exec=/usr/local/bin/nova-soundpad
+NoDisplay=true
+StartupNotify=false
+X-KDE-Shortcuts=Meta+Ctrl+S

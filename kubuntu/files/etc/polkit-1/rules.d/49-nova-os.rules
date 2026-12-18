@@ -19,3 +19,12 @@ polkit.addRule(function(action, subject) {
     return polkit.Result.YES;
   }
 });
+// Audio Centre: the sudo group may choose the start-up sound without a password, nothing else.
+polkit.addRule(function(action, subject) {
+  var helper = "/usr/local/bin/novaos-settings-helper";
+  if (action.id == "org.freedesktop.policykit.exec" && action.lookup("program") == helper &&
+      action.lookup("command_line").indexOf(helper + " startup-sound") == 0 &&
+      subject.isInGroup("sudo") && subject.local && subject.active) {
+    return polkit.Result.YES;
+  }
+});

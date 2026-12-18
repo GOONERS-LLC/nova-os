@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [ kubuntu ]
-    paths: [ 'kubuntu/**', 'nixos/scripts/**', 'nixos/files/**', '.github/workflows/nova-kubuntu.yml' ]
+    paths: [ 'kubuntu/**', 'nixos/scripts/**', 'nixos/files/**', 'nixos/apps/nova-audio/**', 'nixos/apps/clipboard-history/**', '.github/workflows/nova-kubuntu.yml' ]
 
 concurrency:
   group: nova-kubuntu-${{ github.ref }}
@@ -21,7 +21,11 @@ env:
   ISO_NAME: kubuntu-26.04.1-desktop-amd64.iso
 
 jobs:
+  clipboard:
+    uses: ./.github/workflows/nova-clipboard.yml
+
   iso:
+    needs: clipboard
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
@@ -33,6 +37,11 @@ jobs:
           df -h / /mnt
 
       - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: clipboard-history
+          path: clipboard
 
       - name: Check the scripts
         run: |

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Nova Calculator
+GenericName=Calculator
+Comment=Accessible calculator that understands plain words
+Exec=/usr/local/bin/novaculator %F
+Icon=novaculator
+Terminal=false
+Categories=Utility;Calculator;
+Keywords=calculator;maths;sum;

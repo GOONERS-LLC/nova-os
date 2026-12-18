@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Next voice effect
+Exec=/usr/local/bin/novaos-soundboard voice next
+NoDisplay=true
+StartupNotify=false
+X-KDE-Shortcuts=Ctrl+Alt+V

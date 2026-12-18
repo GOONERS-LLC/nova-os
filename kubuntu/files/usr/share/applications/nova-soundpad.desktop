@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Soundboard Popup
+GenericName=Clips and microphone controls
+Comment=The soundboard's clips and microphone controls in a small window (Ctrl+Meta+S)
+Exec=/usr/local/bin/nova-soundpad
+Icon=audio-x-generic
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=soundboard;clips;noise;cancelling;voice;popup;

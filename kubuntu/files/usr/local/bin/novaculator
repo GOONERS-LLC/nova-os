@@ -1,0 +1,3 @@
+#!/bin/sh
+# Electron shows nothing to screen readers without the accessibility flag.
+exec /opt/nova-electron/electron --force-renderer-accessibility /opt/novaculator "$@"

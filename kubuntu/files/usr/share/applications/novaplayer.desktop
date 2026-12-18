@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Nova Player
+GenericName=Music and video player
+Comment=Accessible music and video player
+Exec=/usr/local/bin/novaplayer %F
+Icon=novaplayer
+Terminal=false
+Categories=AudioVideo;Player;
+Keywords=music;video;player;
+MimeType=audio/mpeg;audio/mp4;audio/x-m4a;audio/aac;audio/ogg;audio/opus;audio/flac;audio/wav;audio/webm;video/mp4;video/mpeg;video/webm;video/x-matroska;video/quicktime;video/x-msvideo;video/ogg;
