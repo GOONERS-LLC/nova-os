@@ -30,7 +30,7 @@ apt-get purge -y orca
 
 # Nova files: scripts, services, speech module, Linda settings, autostart.
 cp -r --no-preserve=ownership /tmp/nova/files/. /
-systemctl enable linda-keyd.service nova-selftest.service
+systemctl enable linda-keyd.service nova-selftest.service novaos-copilot-key.service
 
 # --- Nova OS scripts, shortcuts, sounds and wallpaper --------------------------------------
 apt-get install -y --no-install-recommends zenity qpdf wl-clipboard playerctl brightnessctl gh \
@@ -81,9 +81,8 @@ cp -r --no-preserve=ownership "$src/files/linda-addons/novaos" "$addon"
 p="$addon/globalPlugins/novaos/__init__.py"
 sed -i -e 's/\["nova-settings", "system"\]/["plasma-discover", "--mode", "update"]/' \
   -e 's/Settings is not installed/Discover is not installed/' \
-  -e 's/Control Windows Shift R restarts Linda/Control Windows Alt S restarts Linda/' \
-  -e 's/Windows B goes to the dock, Windows T to the top bar\./Windows B goes to the panel./' "$p"
-grep -q plasma-discover "$p"; grep -q 'Control Windows Alt S' "$p"; grep -q 'goes to the panel' "$p"
+  -e 's/Control Windows Shift R restarts Linda/Control Windows Alt S restarts Linda/' "$p"
+grep -q plasma-discover "$p"; grep -q 'Control Windows Alt S' "$p"; grep -q 'Windows T to the top bar' "$p"
 python3 -c 'import sys; compile(open(sys.argv[1]).read(), sys.argv[1], "exec")' "$p"
 
 # --- Nova apps: Audio Centre, Soundboard, Clipboard History, Calculator, Player -------------

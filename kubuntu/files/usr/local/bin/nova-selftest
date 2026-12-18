@@ -111,9 +111,25 @@ keys alt-m; until_ok 15 test -e "/run/user/$uid/nova-mic-muted"; check "Alt+M mu
 keys alt-m; until_ok 15 test ! -e "/run/user/$uid/nova-mic-muted"; check "Alt+M again unmutes" $?
 keys ctrl-shift-esc; until_ok 30 pgrep -u "$user" -f plasma-systemmonitor; check "Ctrl+Shift+Escape opens the task manager" $?
 pkill -u "$user" -f plasma-systemmonitor
-mark=$(wc -l < "$log"); keys meta_l-b; sleep 4
+# The dock and the top bar, made at the first sign-in; Plasma restarts once after that.
+panels() { as_user gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript \
+  "panels().forEach(function (p) { p.currentConfigGroup = ['Shortcuts']; print(p.location + ' ' + p.readConfig('global') + ' ' + p.widgets().map(function (w) { return w.type; }).join(' ') + '; '); })"; }
+panels_made() { [ -e "$home/.config/nova-os/desktop-made" ] && ! pgrep -u "$user" -f /usr/local/bin/nova-desktop && panels | grep -q 'top Meta+T.*kickoff' && panels | grep -q 'bottom Meta+B.*icontasks'; }
+until_ok 60 panels_made; check "the dock and the top bar are there" $?
+say "panels: $(panels 2>&1 | cut -c1-400)"
+grep -h 'activate widget' "$home/.config/kglobalshortcutsrc" > "$out"
+sleep 3
+mark=$(wc -l < "$log"); keys meta_l-t; until_ok 15 heard "launcher"; check "Meta+T jumps to the top bar" $?
+keys right; sleep 2
+echo "----- spoken after Meta+T -----" > "$out"; tail -n "+$mark" "$log" | grep -A1 -i speaking | tail -8 > "$out"
+keys esc; sleep 2
+mark=$(wc -l < "$log"); keys meta_l-b; until_ok 15 heard "browser\|firefox\|dolphin\|konsole"; check "Meta+B jumps to the dock" $?
+keys right; sleep 2
 echo "----- spoken after Meta+B -----" > "$out"; tail -n "+$mark" "$log" | grep -A1 -i speaking | tail -8 > "$out"
-keys esc
+keys esc; sleep 2
+systemctl is-active novaos-copilot-key.service >/dev/null; check "triple tap service runs" $?
+pkill -u "$user" zenity; keys alt alt alt; until_ok 15 window Goontionary; check "three taps of Alt show a Goontionary entry" $?
+pkill -u "$user" zenity; sleep 1
 
 for d in "about-your-device:About This Device" "wellness-check:Nova OS Wellness" "novaos-goontionary --menu:Goontionary"; do
   as_user ${d%%:*} >/dev/null 2>&1 & until_ok 20 window "${d##*:}"; sleep 3; window "${d##*:}" >/dev/null
@@ -142,7 +158,7 @@ say "times spoken by Linda alone: $(tail -n "+$mark" "$log" | grep -A1 -i speaki
 rm -f "$home/.config/nova-os/notify-speak.off"
 
 [ -S "/run/user/$uid/novaos-linda.sock" ]; check "Linda loaded the Nova OS add-on" $?
-[ -e "$home/.config/nova-os/wallpaper-set" ] && grep -rq NovaOS "$home/.config/plasma-org.kde.plasma.desktop-appletsrc"; check "wallpaper is set" $?
+[ -e "$home/.config/nova-os/desktop-made" ] && grep -rq NovaOS "$home/.config/plasma-org.kde.plasma.desktop-appletsrc"; check "wallpaper is set" $?
 [ -e /dev/shm/.novaos-startup-sound-played ]; check "start-up sound ran" $?
 pgrep -u "$user" -f 'mic-mute keep' >/dev/null; check "new microphones stay muted helper runs" $?
 systemd-inhibit --list --no-pager | grep -q "Nova OS"; check "shutdown sound is waiting" $?

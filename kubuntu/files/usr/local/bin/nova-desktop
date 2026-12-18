@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# The Nova OS desktop, made once for each account at its first sign-in: the wallpaper, a top bar
+# (menu, status icons, clock; Win+T jumps to it) and a dock (Win+B). Whatever is changed later stays.
+#   nova-desktop          only the first time
+#   nova-desktop reset    make the bar, the dock and the wallpaper again
+done="$HOME/.config/nova-os/desktop-made"
+[ "${1:-}" = reset ] && rm -f "$done"
+[ -e "$done" ] && exit 0
+mkdir -p "$(dirname "$done")"
+shell() { gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript "$1"; }
+for _ in $(seq 60); do shell 'print(panels().length)' 2>/dev/null | grep -q "'[1-9]" && break; sleep 1; done
+
+dock=""
+for app in preferred://browser applications:org.kde.dolphin.desktop \
+  "applications:$(basename "$(ls /usr/local/share/applications/*laude*.desktop 2>/dev/null | head -1)")" \
+  applications:org.kde.konsole.desktop applications:novaplayer.desktop applications:novaculator.desktop \
+  applications:nova-soundboard.desktop applications:systemsettings.desktop; do
+  [ "$app" = applications: ] || dock="$dock${dock:+,}$app"
+done
+shell "
+panels().forEach(function (p) { p.remove(); });
+var bar = new Panel;
+bar.location = 'top';
+bar.lengthMode = 'fill';
+bar.floating = false;
+bar.height = Math.round(gridUnit * 1.8);
+['org.kde.plasma.kickoff', 'org.kde.plasma.panelspacer', 'org.kde.plasma.systemtray', 'org.kde.plasma.digitalclock']
+  .forEach(function (w) { bar.addWidget(w); });
+var dock = new Panel;
+dock.location = 'bottom';
+dock.alignment = 'center';
+dock.lengthMode = 'fit';
+dock.floating = true;
+dock.height = Math.round(gridUnit * 3);
+var apps = dock.addWidget('org.kde.plasma.icontasks');
+apps.currentConfigGroup = ['General'];
+apps.writeConfig('launchers', '$dock'.split(','));
+// KDE's own 'Focus shortcut' of a panel. It is read when Plasma starts.
+bar.currentConfigGroup = ['Shortcuts'];
+bar.writeConfig('global', 'Meta+T');
+dock.currentConfigGroup = ['Shortcuts'];
+dock.writeConfig('global', 'Meta+B');
+" >/dev/null || exit 1
+plasma-apply-wallpaperimage /usr/share/wallpapers/NovaOS >/dev/null 2>&1
+touch "$done"
+sleep 2                       # Plasma writes its settings
+systemctl --user restart plasma-plasmashell.service

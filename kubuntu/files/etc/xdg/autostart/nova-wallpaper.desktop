@@ -1,5 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Nova OS wallpaper
-Exec=/usr/local/bin/nova-wallpaper
-NoDisplay=true

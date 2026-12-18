@@ -5,6 +5,13 @@ fsplevelrule=2
 wmclass=clipboard-history
 wmclassmatch=2
 
+[2]
+Description=Nova OS windows such as the Goontionary come to the front
+fsplevel=0
+fsplevelrule=2
+wmclass=enity
+wmclassmatch=2
+
 [General]
-count=1
-rules=1
+count=2
+rules=1,2

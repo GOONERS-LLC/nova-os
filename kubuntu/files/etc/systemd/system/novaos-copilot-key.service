@@ -1,0 +1,12 @@
+[Unit]
+Description=Nova OS Copilot key and Alt triple tap
+After=systemd-logind.service
+
+[Service]
+ExecStart=/usr/local/bin/novaos-copilot-key
+Restart=always
+RestartSec=2
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

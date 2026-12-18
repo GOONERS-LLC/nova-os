@@ -10,7 +10,7 @@ powerProfile=Battery,Battery\tMeta+B,Switch Power Profile
 
 [plasmashell]
 show-on-mouse-pos=none,Meta+V,Show Clipboard Items at Mouse Position
-cycle-panels=Meta+B\tMeta+T\tMeta+Alt+P,Meta+Alt+P,Move keyboard focus between panels
+cycle-panels=Meta+Alt+P,Meta+Alt+P,Move keyboard focus between panels
 
 [services][org.kde.krunner.desktop]
 _launch=Alt+Space\tAlt+F2\tMeta+R\tMeta+S\tSearch
