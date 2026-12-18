@@ -50,6 +50,10 @@ until_ok 12 has "File"; check "the menu bar shows the app's menus" $?
 tree > "$out/accessible.txt"
 still desktop; check "picture of the desktop" $?
 convert "$out/desktop.png" -crop 1920x160+0+1040 "$out/dock.png"; convert "$out/desktop.png" -crop 1920x60+0+0 "$out/menu-bar.png"
+# The icon under the pointer reaches above the plate, where there is only wallpaper otherwise.
+[ "$(convert "$out/dock-pointer.png" -format "%[fx:p{953,1123}.intensity>0.6]" info:)" = 1 ]; check "icons grow under the pointer" $?
+convert "$out/desktop.png" -crop 240x90+560+300 +repage "$out/window-corner.png"
+convert "$out/window-corner.png" -fuzz 6% -fill "#010203" -opaque "#ff5f57" txt:- | grep -qi "#010203"; check "the window buttons are on the left" $?
 convert "$out/dock-pointer.png" -crop 1920x200+0+1000 "$out/dock-pointer.png"
 grep -nE 'novaos|aurorae' "$out/plasmashell.log" | grep -iE 'error|undefined|not a type|unavailable|cannot' ; [ $? != 0 ]; check "no errors from the Nova widgets" $?
 [ $bad = 0 ] && touch "$out/PASS"

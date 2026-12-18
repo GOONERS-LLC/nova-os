@@ -65,7 +65,10 @@ PlasmoidItem {
             border.color: Qt.rgba(1, 1, 1, 0.22)
         }
 
+        // A tooltip area keeps the pointer to itself, so the icons report it too.
         HoverHandler { id: pointer }
+        property Item over: null
+        property real overX: 0
 
         Row {
             id: row
@@ -124,13 +127,14 @@ PlasmoidItem {
                 if (activeFocus) {
                     return 1;
                 }
-                if (!pointer.hovered) {
+                if (!pointer.hovered && !dock.over) {
                     return 0;
                 }
                 // Measured from where the icon sits when nothing is large, so growing does not feed back.
                 const line = (slot === icons.count ? 1 : -1) * (1 + root.gap) / 2;     // the line before the Bin
                 const centre = dock.width / 2 + (slot - icons.count / 2) * (root.iconSize + root.gap) + line;
-                const far = Math.abs(pointer.point.position.x - centre) / (root.iconSize * 2.2);
+                const x = dock.over ? dock.overX : pointer.point.position.x;
+                const far = Math.abs(x - centre) / (root.iconSize * 2.2);
                 return far >= 1 ? 0 : (Math.cos(far * Math.PI) + 1) / 2;
             }
             property real size: root.iconSize + (root.largest - root.iconSize) * near
@@ -197,7 +201,25 @@ PlasmoidItem {
             }
             TapHandler { id: tap; onTapped: icon.triggered() }
             TapHandler { acceptedButtons: Qt.RightButton; onTapped: icon.menuWanted() }
-            PlasmaCore.ToolTipArea { anchors.fill: parent; mainText: icon.title; subText: icon.state_ }
+            PlasmaCore.ToolTipArea {
+                anchors.fill: parent
+                mainText: icon.title
+                subText: icon.state_
+                HoverHandler {
+                    onHoveredChanged: {
+                        if (hovered) {
+                            dock.over = icon;
+                        } else if (dock.over === icon) {
+                            dock.over = null;
+                        }
+                    }
+                    onPointChanged: {
+                        if (hovered) {
+                            dock.overX = dock.mapFromItem(null, point.scenePosition.x, 0).x;
+                        }
+                    }
+                }
+            }
         }
 
         component TaskIcon: DockIcon {

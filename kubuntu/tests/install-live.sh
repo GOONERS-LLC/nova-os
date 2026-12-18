@@ -29,11 +29,11 @@ PASSWORD = "Teapot-Harbour-81"      # only for the test machine
 tty = open("/dev/ttyS0", "w")
 def say(*a): print("NOVA:", *a, file=tty, flush=True)
 def keys(k): print("HOSTKEYS", k, file=tty, flush=True); time.sleep(0.6 * len(k.split()) + 0.6)
-def app():
+def app(want="calamares"):
     d = Atspi.get_desktop(0)
     for i in range(d.get_child_count()):
         a = d.get_child_at_index(i)
-        if a and "calamares" in (a.get_name() or "").lower(): return a
+        if a and want in (a.get_name() or "").lower(): return a
 def walk(n, depth=0):
     if n is None or depth > 30: return
     try:
@@ -43,13 +43,14 @@ def walk(n, depth=0):
         yield n, depth
         for i in range(min(n.get_child_count(), 300)): yield from walk(n.get_child_at_index(i), depth + 1)
     except Exception: return
-def nodes(): return [n for n, _ in walk(app())]
+target = "zenity"
+def nodes(): return [n for n, _ in walk(app(target))]
 def name(n): return (n.get_name() or "").replace("&", "")
 def role(n): return n.get_role_name()
 def on(n): return n.get_state_set().contains(S.ENABLED)
 def dump(title):
     say("----- " + title)
-    for n, d in walk(app()):
+    for n, d in walk(app(target)):
         try: say("  " * d + f"{role(n)} | {name(n)[:90]}" + ("" if on(n) else " | off") + (" | checked" if n.get_state_set().contains(S.CHECKED) else ""))
         except Exception as e: say("  " * d + f"({e})")
 def find(text, *roles, exact=False):
@@ -60,8 +61,10 @@ BUTTON = ("push button", "button"); RADIO = ("radio button",); BOX = ("check box
 def press(n):
     say("press", role(n), name(n))
     return n.do_action(0)
-def text(n, value):
-    n.grab_focus(); n.set_text_contents(value); time.sleep(0.3)
+KEYS = {" ": "spc", "-": "minus"}
+def text(n, value):      # typed, as the installer only believes real typing
+    n.grab_focus(); time.sleep(0.3)
+    keys("ctrl-a " + " ".join(KEYS.get(c, "shift-" + c.lower() if c.isupper() else c) for c in value))
 def wait(what, seconds=60):
     end = time.time() + seconds
     while time.time() < end:
@@ -74,40 +77,32 @@ def next_button():
 def fail(why):
     dump("stopped: " + why); sys.exit(1)
 
-wait(lambda: app(), 90) or fail("the installer did not open")
+# Where Nova OS goes: the question that comes before the installer.
+wait(lambda: find("Next", *BUTTON, exact=True), 90) or fail("the place question did not open")
+time.sleep(1); dump("the places")
+shown = [name(n) for n in nodes() if "number" in name(n) or "Free space" in name(n) or "disk" in name(n).lower()]
+say("places offered:", shown)
+if any("number 3" in s or "number 1," in s for s in shown): fail("Windows is offered")
+if not any("Blank partition, number 4" in s for s in shown): fail("the blank partition is not offered")
+keys("tab"); keys("home"); keys("spc")
+press(find("Next", *BUTTON, exact=True))
+use = wait(lambda: find("Use this place", *BUTTON), 15)
+if not use:     # nothing was selected: pick the row with the arrow keys
+    keys("down"); n = find("Next", *BUTTON, exact=True); n and press(n)
+    use = wait(lambda: find("Use this place", *BUTTON), 15)
+if not use: fail("the place was not taken")
+dump("the place is confirmed"); press(use)
+target = "calamares"
+wait(lambda: app(target), 90) or fail("the installer did not open")
 seen = ""
 def page():     # what is on the page, without the side bar that never changes
     return "|".join(role(n) + name(n) for n in nodes() if role(n) not in BUTTON and "list item" not in role(n))[:4000]
 for step in range(12):
-    wait(lambda: next_button() or find("Install", *BUTTON, exact=True) or find("Replace a partition", *RADIO) or find("password", "label"), 120) or fail("no Next button")
+    wait(lambda: next_button() or find("Install", *BUTTON, exact=True) or find("password", "label"), 120) or fail("no Next button")
     time.sleep(1)
     dump(f"page {step}")
-    replace = find("Replace a partition", *RADIO)
-    if replace:
-        press(replace); time.sleep(2); dump("after Replace a partition")
-        # The partitions are in a bar and a list. Reach one with the keyboard, then pick the blank one.
-        views = [n for n in nodes() if role(n) in ("list", "table", "tree", "tree table", "layered pane", "filler") and n.get_child_count()]
-        for v in views:
-            say("view", role(v), name(v), v.get_child_count(), [name(v.get_child_at_index(i))[:40] for i in range(min(v.get_child_count(), 12))])
-        for v in views:
-            if next_button(): break
-            for i in range(v.get_child_count()):
-                c = v.get_child_at_index(i)
-                try:
-                    c.grab_focus(); sel = v.get_selection_iface()
-                    if sel: sel.select_child(i)
-                    if c.get_n_actions(): c.do_action(0)
-                except Exception as e: say("item", i, e)
-                time.sleep(0.5)
-                say("item", i, name(c)[:60], "Next:", bool(next_button()))
-            if next_button(): break
-            v.grab_focus(); time.sleep(0.3)
-            for k in ("home", "right", "right", "right", "right", "down", "down", "down"):
-                keys(k)
-                if next_button(): say("chosen with key", k)
-        if not next_button(): fail("no partition could be chosen")
-        dump("partition chosen")
-    elif [n for n in nodes() if role(n) == "password text"]:
+    if find("Replace a partition", *RADIO): fail("the old partition page is still there")
+    if [n for n in nodes() if role(n) == "password text"]:
         edits = [n for n in nodes() if role(n) in ("text", "entry", "password text") and n.get_state_set().contains(S.EDITABLE)]
         say("fields", [(role(n), name(n)) for n in edits])
         plain = [n for n in edits if role(n) != "password text"]; secret = [n for n in edits if role(n) == "password text"]

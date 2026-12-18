@@ -1,0 +1,8 @@
+# Close, minimise and full size on the left, as on a Mac. The look cannot set this: KDE only takes it on a full reset.
+[org.kde.kdecoration2]
+library=org.kde.kwin.aurorae.v2
+theme=__aurorae__svg__NovaOS
+ButtonsOnLeft=XIA
+ButtonsOnRight=
+BorderSize=None
+BorderSizeAuto=false

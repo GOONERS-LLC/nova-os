@@ -9,7 +9,7 @@ apt-get install -y -qq --no-install-recommends plasma-desktop plasma-workspace k
   libglib2.0-bin python3-gi gir1.2-atspi-2.0 at-spi2-core libgl1-mesa-dri > /out/apt.log 2>&1 || { tail -n 20 /out/apt.log; exit 1; }
 command -v plasmashell kwin_wayland import xdotool konsole >/dev/null
 cp -r --no-preserve=ownership /src/kubuntu/files/usr/share/. /usr/share/
-cp -r --no-preserve=ownership /src/kubuntu/files/etc/xdg/kdeglobals /etc/xdg/
+cp -r --no-preserve=ownership /src/kubuntu/files/etc/xdg/. /etc/xdg/
 install -m755 /src/kubuntu/files/usr/local/bin/nova-desktop /usr/local/bin/
 install -Dm644 /src/nixos/files/wallpapers/default-wallpaper.png /usr/share/wallpapers/NovaOS/contents/images/3840x2160.png
 gtk-update-icon-cache -qf /usr/share/icons/hicolor 2>/dev/null || true
