@@ -98,7 +98,7 @@ inhibited() { as_user gdbus call --session --dest org.freedesktop.Notifications 
 n=$(as_user gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel --method org.kde.KGlobalAccel.allComponents | grep -o '/component/nova_[a-z0-9_]*' | sort -u | wc -l)
 say "Nova shortcuts registered: $n of $(ls /usr/share/kglobalaccel/nova-*.desktop | wc -l)"
 [ "$n" = "$(ls /usr/share/kglobalaccel/nova-*.desktop | wc -l)" ]; check "every Nova shortcut is registered" $?
-say "touchpad actions: $(accel /component/kcm_touchpad Component.shortcutNames 2>&1 | cut -c1-200)"
+as_user touchpad-toggle; check "KDE takes the touchpad toggle" $?
 accel /component/plasmashell Component.shortcutNames | grep -q 'toggle do not disturb'; check "Do Not Disturb action exists" $?
 echo "----- shortcuts as KDE holds them -----" > "$out"
 grep -E 'Edit Tiles|Grid View|cycle-panels|powerProfile|mic_mute|Next Keyboard Layout' "$home/.config/kglobalshortcutsrc" > "$out"

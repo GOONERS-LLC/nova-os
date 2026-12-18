@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 # Touchpad on or off. Plasma shows and Linda reads the new state.
-exec gdbus call --session --dest org.kde.kglobalaccel --object-path /component/kcm_touchpad \
-  --method org.kde.kglobalaccel.Component.invokeShortcut "Toggle Touchpad" >/dev/null
+exec gdbus call --session --dest org.kde.touchpad --object-path /modules/kded_touchpad \
+  --method org.kde.touchpad.toggle >/dev/null
