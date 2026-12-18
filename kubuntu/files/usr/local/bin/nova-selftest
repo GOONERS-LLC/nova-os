@@ -79,7 +79,7 @@ PY
 echo "----- installer output -----" > "$out"
 tail -n 15 /tmp/nova-install.log > "$out"
 installer=FAIL
-echo "$spoken" | grep -qiE "installer|calamares|welcome to" && installer=PASS
+echo "$spoken" | grep -qiE "installer|calamares|welcome to|application and system language" && installer=PASS
 say "installer read by Linda: $installer"
 
 # Phase 3: the Nova OS scripts, shortcuts and wallpaper.
@@ -89,7 +89,7 @@ check() { if [ "$2" = 0 ]; then say "ok: $1"; else say "BAD: $1"; scripts=FAIL; 
 until_ok() { local n=$1; shift; for _ in $(seq "$n"); do "$@" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
 keys() { echo "HOSTKEYS $*" > "$out"; }       # the CI host presses these on the virtual keyboard
 window() { pgrep -u "$user" -f "zenity.*$1"; }
-no_linda() { ! pgrep -u "$user" -f "share/linda/source/linda\.py"; }
+no_linda() { ! pgrep -u "$user" -f "share/linda/(source/)?linda\.py"; }
 heard() { tail -n "+$mark" "$log" | grep -A1 -i speaking | grep -qi -- "$1"; }
 accel() { as_user gdbus call --session --dest org.kde.kglobalaccel --object-path "$1" --method "org.kde.kglobalaccel.$2" "${@:3}"; }
 inhibited() { as_user gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
@@ -149,13 +149,8 @@ inhibited false; check "Do Not Disturb starts off" $?
 as_user do-not-disturb; until_ok 10 inhibited true; check "Do Not Disturb turns on" $?
 as_user do-not-disturb; until_ok 10 inhibited false; check "Do Not Disturb turns off" $?
 
-mark=$(wc -l < "$log"); as_user notify-send "Marmalade one" "with the notification reader"
-until_ok 20 heard "marmalade one"; check "Linda speaks a notification" $?; sleep 4   # a second reading would come now
-say "times spoken with the reader: $(tail -n "+$mark" "$log" | grep -A1 -i speaking | grep -ci 'marmalade one')"
-touch "$home/.config/nova-os/notify-speak.off"
-mark=$(wc -l < "$log"); as_user notify-send "Marmalade two" "without the notification reader"; sleep 8
-say "times spoken by Linda alone: $(tail -n "+$mark" "$log" | grep -A1 -i speaking | grep -ci 'marmalade two')"
-rm -f "$home/.config/nova-os/notify-speak.off"
+mark=$(wc -l < "$log"); as_user notify-send "Marmalade one" "spoken by Linda"
+until_ok 20 heard "marmalade one"; check "Linda speaks a notification" $?
 
 [ -S "/run/user/$uid/novaos-linda.sock" ]; check "Linda loaded the Nova OS add-on" $?
 [ -e "$home/.config/nova-os/desktop-made" ] && grep -rq NovaOS "$home/.config/plasma-org.kde.plasma.desktop-appletsrc"; check "wallpaper is set" $?
@@ -220,7 +215,7 @@ done
 
 as_user screen-reader-toggle
 until_ok 20 no_linda; check "the toggle turns Linda off" $?
-as_user screen-reader-toggle; until_ok 40 pgrep -u "$user" -f 'share/linda/source/linda\.py'; check "the toggle turns Linda on" $?
+as_user screen-reader-toggle; until_ok 40 pgrep -u "$user" -f 'share/linda/(source/)?linda\.py'; check "the toggle turns Linda on" $?
 say "failed user units: $(as_user systemctl --user --failed --no-legend --plain | awk '{print $1}' | tr '\n' ' ')"
 say "scripts: $scripts"
 

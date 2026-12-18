@@ -2,6 +2,5 @@
 Type=Application
 Name=Clipboard History: pause or go on
 Exec=/usr/local/bin/clipboard-history --pause
-NoDisplay=true
 StartupNotify=false
 X-KDE-Shortcuts=Meta+Shift+P

@@ -2,6 +2,5 @@
 Type=Application
 Name=Mute every microphone
 Exec=/usr/local/bin/mic-mute
-NoDisplay=true
 StartupNotify=false
 X-KDE-Shortcuts=Alt+M,Meta+Alt+K,Microphone Mute

@@ -2,6 +2,5 @@
 Type=Application
 Name=Linda on or off
 Exec=/usr/local/bin/screen-reader-toggle
-NoDisplay=true
 StartupNotify=false
 X-KDE-Shortcuts=Ctrl+Alt+N,Meta+Ctrl+Return,Meta+Ctrl+O

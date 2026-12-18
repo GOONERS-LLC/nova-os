@@ -2,6 +2,5 @@
 Type=Application
 Name=Next track
 Exec=/usr/local/bin/media-controls next
-NoDisplay=true
 StartupNotify=false
 X-KDE-Shortcuts=Alt+N

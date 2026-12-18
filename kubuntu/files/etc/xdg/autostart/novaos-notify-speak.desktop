@@ -1,5 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Read notifications aloud
-Exec=/usr/local/bin/novaos-notify-speak
-NoDisplay=true

@@ -3,7 +3,7 @@
 #   screen-reader-toggle           off when it runs, on when it does not
 #   screen-reader-toggle restart   stop it and start it again (Ctrl+Meta+Alt+S)
 me=$(id -u)
-linda='share/linda/source/linda\.py'
+linda='share/linda/(source/)?linda\.py'
 running() { pgrep -u "$me" -f "$linda" >/dev/null; }
 stop() {
   pkill -u "$me" -f "$linda"

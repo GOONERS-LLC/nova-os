@@ -2,6 +2,5 @@
 Type=Application
 Name=Clipboard History: lock
 Exec=/usr/local/bin/clipboard-history --lock
-NoDisplay=true
 StartupNotify=false
 X-KDE-Shortcuts=Meta+Shift+L

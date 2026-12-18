@@ -77,3 +77,5 @@ print(pick)
 ' "$state")
 [ -n "$entry" ] || exit 0
 zenity --info --title="Goontionary" --width=420 --no-markup --text="$entry" 2>/dev/null
+# Closing it with Escape is not a failure (the crash watcher would report one).
+exit 0

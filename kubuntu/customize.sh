@@ -69,6 +69,8 @@ printf '[Greeter][Wallpaper][org.kde.image][General]\nImage=file:///usr/share/wa
 for d in org.kde.krunner org.kde.plasma-systemmonitor org.kde.spectacle; do
   [ -e "/usr/share/kglobalaccel/$d.desktop" ] || [ -e "/usr/share/applications/$d.desktop" ]
 done
+# KDE skips shortcut files with NoDisplay.
+if grep -l "^NoDisplay=true" /usr/share/kglobalaccel/nova-*.desktop; then exit 1; fi
 mkdir -p /etc/systemd/user/timers.target.wants
 for t in novaos-crash-watcher wellness-check; do
   ln -sf "/etc/systemd/user/$t.timer" "/etc/systemd/user/timers.target.wants/$t.timer"

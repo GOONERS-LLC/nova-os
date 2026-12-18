@@ -2,6 +2,5 @@
 Type=Application
 Name=Play or pause
 Exec=/usr/local/bin/media-controls play-pause
-NoDisplay=true
 StartupNotify=false
 X-KDE-Shortcuts=Alt+P

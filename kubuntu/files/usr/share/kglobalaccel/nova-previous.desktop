@@ -2,6 +2,5 @@
 Type=Application
 Name=Previous track
 Exec=/usr/local/bin/media-controls previous
-NoDisplay=true
 StartupNotify=false
 X-KDE-Shortcuts=Alt+R

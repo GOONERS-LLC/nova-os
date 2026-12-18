@@ -2,6 +2,5 @@
 Type=Application
 Name=Problem Report
 Exec=/usr/local/bin/novaos-diagnose
-NoDisplay=true
 StartupNotify=false
 X-KDE-Shortcuts=Meta+Shift+R

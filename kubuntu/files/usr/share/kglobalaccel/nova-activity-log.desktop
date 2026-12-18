@@ -2,6 +2,5 @@
 Type=Application
 Name=Activity log on or off
 Exec=/usr/local/bin/novaos-activity-log toggle
-NoDisplay=true
 StartupNotify=false
 X-KDE-Shortcuts=Meta+Ctrl+Alt+Shift+D

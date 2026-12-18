@@ -2,6 +2,5 @@
 Type=Application
 Name=Soundboard clip
 Exec=/usr/local/bin/quick-actions soundboard
-NoDisplay=true
 StartupNotify=false
 X-KDE-Shortcuts=Alt+4

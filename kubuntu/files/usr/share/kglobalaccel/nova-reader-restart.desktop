@@ -2,6 +2,5 @@
 Type=Application
 Name=Restart Linda
 Exec=/usr/local/bin/screen-reader-toggle restart
-NoDisplay=true
 StartupNotify=false
 X-KDE-Shortcuts=Meta+Ctrl+Alt+S

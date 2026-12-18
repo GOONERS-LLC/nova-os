@@ -2,6 +2,5 @@
 Type=Application
 Name=Clipboard History: clear everything
 Exec=/usr/local/bin/clipboard-history --kill
-NoDisplay=true
 StartupNotify=false
 X-KDE-Shortcuts=Meta+Shift+Backspace

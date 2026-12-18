@@ -2,6 +2,5 @@
 Type=Application
 Name=Spotify track 2
 Exec=/usr/local/bin/quick-actions track 7556LMF1GR5QawF5PHLjI7
-NoDisplay=true
 StartupNotify=false
 X-KDE-Shortcuts=Alt+2

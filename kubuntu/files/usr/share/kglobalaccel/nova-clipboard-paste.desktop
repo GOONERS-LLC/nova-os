@@ -2,6 +2,5 @@
 Type=Application
 Name=Clipboard History: paste the next in the queue
 Exec=/usr/local/bin/clipboard-history --paste
-NoDisplay=true
 StartupNotify=false
 X-KDE-Shortcuts=Meta+Shift+Q
