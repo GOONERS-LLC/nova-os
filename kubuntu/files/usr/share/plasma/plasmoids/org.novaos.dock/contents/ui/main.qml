@@ -17,6 +17,7 @@ PlasmoidItem {
     readonly property int largest: Plasmoid.configuration.magnify ? Math.round(iconSize * 1.35) : iconSize
     readonly property int gap: 8
     readonly property int edge: 5
+    property bool ready: false      // the kept apps are loaded
 
     preferredRepresentation: fullRepresentation
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
@@ -39,7 +40,7 @@ PlasmoidItem {
         onLauncherListChanged: Plasmoid.configuration.launchers = launcherList
         Component.onCompleted: {
             launcherList = Plasmoid.configuration.launchers;
-            icons.model = tasks;
+            root.ready = true;
         }
     }
 
@@ -73,7 +74,7 @@ PlasmoidItem {
             anchors.bottomMargin: 10
             spacing: root.gap
 
-            Repeater { id: icons; delegate: TaskIcon {} }
+            Repeater { id: icons; model: root.ready ? tasks : null; delegate: TaskIcon {} }
 
             Rectangle {
                 width: 1
@@ -85,6 +86,7 @@ PlasmoidItem {
 
             DockIcon {
                 id: bin
+                slot: icons.count
                 source: "user-trash"
                 tile: false
                 title: i18n("Bin")
@@ -111,6 +113,7 @@ PlasmoidItem {
             property string state_
             property bool open: false
             property bool tile: true
+            required property int slot      // its place, counted from the left
             signal triggered()
             signal menuWanted()
 
@@ -125,11 +128,11 @@ PlasmoidItem {
                     return 0;
                 }
                 // Measured from where the icon sits when nothing is large, so growing does not feed back.
-                const centre = dock.width / 2 + (index_ - (row.children.length - 3) / 2) * (root.iconSize + root.gap);
+                const line = (slot === icons.count ? 1 : -1) * (1 + root.gap) / 2;     // the line before the Bin
+                const centre = dock.width / 2 + (slot - icons.count / 2) * (root.iconSize + root.gap) + line;
                 const far = Math.abs(pointer.point.position.x - centre) / (root.iconSize * 2.2);
                 return far >= 1 ? 0 : (Math.cos(far * Math.PI) + 1) / 2;
             }
-            readonly property int index_: Math.max(0, Array.prototype.indexOf.call(row.children, icon))
             property real size: root.iconSize + (root.largest - root.iconSize) * near
             Behavior on size { NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutQuad } }
 
@@ -201,6 +204,7 @@ PlasmoidItem {
             id: task
             required property int index
             required property var model
+            slot: index
             function at(): var { return tasks.makeModelIndex(index); }
 
             source: model.decoration

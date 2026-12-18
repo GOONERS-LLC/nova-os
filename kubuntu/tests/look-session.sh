@@ -33,12 +33,15 @@ kbuildsycoca6 >/dev/null 2>&1
 plasma-apply-lookandfeel -a org.novaos.desktop; check "the Nova OS look applies" $?
 gdbus call --session --dest org.kde.KWin --object-path /KWin --method org.kde.KWin.reconfigure
 plasma; until_ok 60 sh -c 'gdbus introspect --session --dest org.kde.plasmashell --object-path /PlasmaShell | grep -q evaluateScript'
-nova-desktop; check "nova-desktop makes the panels" $?
+nova-desktop     # ends with a restart of Plasma through systemd, which is not here
+[ -e "$HOME/.config/nova-os/desktop-made" ]; check "nova-desktop makes the panels" $?
 kill "$pid"; wait "$pid"; plasma        # no systemd here to restart it
 made() { panels | grep -q 'top org.kde.plasma.kickoff org.novaos.appname org.kde.plasma.appmenu' && panels | grep -q 'bottom org.novaos.dock'; }
 until_ok 60 made; check "menu bar and dock are there" $?; panels
 dolphin & kate & 
-has() { tree | grep -q -- "$1"; }
+until_ok 60 sh -c "pgrep -x kate && pgrep -x dolphin"; until_ok 5 false
+shot first
+has() { tree 2>/dev/null | grep -q -- "$1"; }
 until_ok 60 has "push button | Dolphin | .*open\|button | Dolphin"; check "the dock says Dolphin is open" $?
 until_ok 60 has "Bin"; check "the Bin is in the dock" $?
 until_ok 60 has "File"; check "the menu bar shows the app's menus" $?
