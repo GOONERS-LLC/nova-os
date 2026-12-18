@@ -25,7 +25,7 @@ jobs:
       - name: Draw the desktop
         run: |
           mkdir out && chmod 777 out
-          docker run --rm --shm-size=1g -v "$PWD:/src:ro" -v "$PWD/out:/out" ubuntu:26.04 bash /src/kubuntu/tests/look-container.sh
+          docker run --rm --cap-add SYS_NICE --shm-size=1g -v "$PWD:/src:ro" -v "$PWD/out:/out" ubuntu:26.04 bash /src/kubuntu/tests/look-container.sh
       - name: What happened
         if: always()
         run: grep -hE '^(ok|BAD):' out/session.log || tail -n 60 out/kwin.log

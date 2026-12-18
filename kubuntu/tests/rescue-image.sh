@@ -29,6 +29,7 @@ cp "$src"/files/etc/systemd/system/{nova-boot-check,nova-first-start}.service $m
 cp "$src/files/etc/apt/apt.conf.d/90nova-update" $m/etc/apt/apt.conf.d/
 printf 'GRUB_DISTRIBUTOR=Kubuntu\nGRUB_CMDLINE_LINUX_DEFAULT=""\nGRUB_CMDLINE_LINUX="console=ttyS0"\n' > $m/etc/default/grub
 # The stand-in desktop: a signed-in user running programs with the names that are looked for.
+chroot $m userdel -r ubuntu || true      # the container image has its own user 1000
 chroot $m useradd -m -u 1000 -s /bin/bash owner; echo 'owner:first' | chroot $m chpasswd
 mkdir -p $m/opt/desk $m/usr/share/linda; cp $m/usr/bin/sleep $m/opt/desk/plasmashell 2>/dev/null || true
 printf '#!/usr/bin/python3\nimport time\ntime.sleep(1e6)\n' > $m/usr/share/linda/linda.py
