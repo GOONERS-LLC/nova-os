@@ -99,6 +99,7 @@ mount -t tmpfs tmpfs "$next/run"
 mount -t tmpfs tmpfs "$next/boot/efi"
 mkdir -p "$next/run/systemd/resolve"
 cp -L /etc/resolv.conf "$next/run/systemd/resolve/stub-resolv.conf"
+findmnt -no UUID /boot/efi > "$next/etc/nova-os/esp-uuid"      # for the boot menu, as the stand-in has none
 rm -rf "$next/var/tmp/nova-payload"; mkdir -p "$next/var/tmp/nova-payload"
 tar --zstd -xf "$tmp/payload.tar.zst" -C "$next/var/tmp/nova-payload" --no-same-owner
 if ! chroot "$next" /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 \

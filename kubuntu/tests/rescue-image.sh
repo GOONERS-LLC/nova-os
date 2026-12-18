@@ -2,6 +2,9 @@
 # Makes a small Ubuntu 26.04 disk laid out as Nova OS is, with the real updater, rescue and boot menu.
 # The desktop is a stand-in, so this test takes minutes. Usage: sudo rescue-image.sh <disk.img>
 set -euxo pipefail
+# In a mount space of its own: a service that starts meanwhile would otherwise keep the disk mounted, and the
+# virtual machine would start from a half-written one.
+[ -n "${NOVA_OWN_MOUNTS:-}" ] || exec env NOVA_OWN_MOUNTS=1 unshare --mount --propagation private bash "$0" "$@"
 img=$(realpath -m "$1"); src=$(realpath "$(dirname "$0")/.."); m=/mnt/nova-rescue
 truncate -s 32G "$img"
 sgdisk -n1:0:+300M -t1:ef00 -n2:0:0 -t2:8300 "$img"
@@ -66,4 +69,8 @@ pay 20260106.1 'echo six > /etc/marker'
 chroot $m grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --uefi-secure-boot --no-nvram
 mkdir -p $m/boot/efi/EFI/BOOT; cp $m/boot/efi/EFI/ubuntu/shimx64.efi $m/boot/efi/EFI/BOOT/BOOTX64.EFI; cp $m/boot/efi/EFI/ubuntu/grubx64.efi $m/boot/efi/EFI/BOOT/
 chroot $m update-grub; chroot $m nova-boot-menu
-cat $m/boot/efi/EFI/ubuntu/grub.cfg; ls -l $m/boot; test -s $m/boot/initrd.img
+cat $m/boot/efi/EFI/ubuntu/grub.cfg; ls -l $m/boot; test -s $m/boot/initrd.img; test -s $m/etc/nova-os/esp-uuid
+trap - EXIT; umount -R $m; losetup -d $loop
+# Closed for good?
+for _ in $(seq 50); do losetup -j "$img" | grep -q . || exit 0; sleep 0.1; done
+echo "The disk is still in use"; exit 1
