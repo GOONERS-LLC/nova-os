@@ -67,7 +67,7 @@ printf '[Greeter][Wallpaper][org.kde.image][General]\nImage=file:///usr/share/wa
 
 # The keys KDE gives to these programs are changed in /etc/skel/.config/kglobalshortcutsrc by file name.
 for d in org.kde.krunner org.kde.plasma-systemmonitor org.kde.spectacle; do
-  ls /usr/share/kglobalaccel/$d.desktop /usr/share/applications/$d.desktop 2>/dev/null | grep -q .
+  [ -e "/usr/share/kglobalaccel/$d.desktop" ] || [ -e "/usr/share/applications/$d.desktop" ]
 done
 mkdir -p /etc/systemd/user/timers.target.wants
 for t in novaos-crash-watcher wellness-check; do
