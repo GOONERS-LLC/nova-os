@@ -11,7 +11,9 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::PathBuf;
 #[cfg(target_os = "linux")]
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::io::{BufRead, Read, Write};
+#[cfg(target_os = "linux")]
+use std::sync::{Mutex, OnceLock};
 #[cfg(target_os = "linux")]
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -44,36 +46,82 @@ const KILL_HOTKEY: &str = "Win+Shift+Backspace";
 const LOCK_HOTKEY: &str = "Win+Shift+L";
 const PALETTE_SHORTCUT: &str = "Ctrl+Shift+P";
 
+/// Commands from the keyboard shortcuts ("clipboard-history --toggle"), waiting for the next frame.
+/// Wayland does not let a program listen for keys itself, so KDE runs these instead.
 #[cfg(target_os = "linux")]
-static SHOW_REQUESTED: AtomicBool = AtomicBool::new(false);
+static COMMANDS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+#[cfg(target_os = "linux")]
+static EGUI_CTX: OnceLock<egui::Context> = OnceLock::new();
 
 #[cfg(target_os = "linux")]
-fn single_instance_guard() -> bool {
-    let sock = App::data_dir().join("clipboard-history.sock");
-    let _ = std::fs::create_dir_all(App::data_dir());
-    let bind = UnixListener::bind(&sock);
-    if let Ok(listener) = bind {
-        std::thread::spawn(move || {
-            for conn in listener.incoming() {
-                if conn.is_ok() {
-                    SHOW_REQUESTED.store(true, Ordering::Relaxed);
+fn wake() {
+    if let Some(ctx) = EGUI_CTX.get() {
+        ctx.request_repaint();
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn serve_commands(listener: UnixListener) {
+    std::thread::spawn(move || {
+        for conn in listener.incoming().flatten() {
+            let mut cmd = String::new();
+            let _ = conn.set_read_timeout(Some(Duration::from_millis(500)));
+            let _ = conn.take(64).read_to_string(&mut cmd);
+            let cmd = if cmd.trim().is_empty() { "show" } else { cmd.trim() };
+            if let Ok(mut waiting) = COMMANDS.lock() {
+                waiting.push(cmd.to_string());
+            }
+            wake();
+        }
+    });
+}
+
+/// Klipper says when the clipboard changes, so a copy is kept at once, also while the window is hidden.
+#[cfg(target_os = "linux")]
+fn watch_clipboard() {
+    std::thread::spawn(|| {
+        let Ok(mut child) = std::process::Command::new("gdbus")
+            .args(["monitor", "--session", "--dest", "org.kde.klipper", "--object-path", "/klipper"])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+        else {
+            return;
+        };
+        if let Some(out) = child.stdout.take() {
+            for line in std::io::BufReader::new(out).lines().map_while(Result::ok) {
+                if line.contains("clipboardHistoryUpdated") {
+                    wake();
                 }
             }
-        });
+        }
+        let _ = child.wait();
+    });
+}
+
+/// False when the program already runs; it then gets this command (show, when none is given).
+#[cfg(target_os = "linux")]
+fn single_instance_guard() -> bool {
+    let cmd = std::env::args()
+        .skip(1)
+        .find_map(|a| a.strip_prefix("--").map(str::to_string))
+        .unwrap_or_else(|| "show".into());
+    let sock = App::data_dir().join("clipboard-history.sock");
+    let _ = std::fs::create_dir_all(App::data_dir());
+    if let Ok(listener) = UnixListener::bind(&sock) {
+        serve_commands(listener);
         return true;
     }
-    if UnixStream::connect(&sock).is_ok() {
+    if let Ok(mut running) = UnixStream::connect(&sock) {
+        if cmd != "hidden" {
+            let _ = running.write_all(cmd.as_bytes());
+        }
         return false;
     }
     let _ = std::fs::remove_file(&sock);
     if let Ok(listener) = UnixListener::bind(&sock) {
-        std::thread::spawn(move || {
-            for conn in listener.incoming() {
-                if conn.is_ok() {
-                    SHOW_REQUESTED.store(true, Ordering::Relaxed);
-                }
-            }
-        });
+        serve_commands(listener);
         return true;
     }
     false
@@ -339,6 +387,11 @@ impl App {
         cc: &eframe::CreationContext<'_>,
         hotkeys: [HotKey; 6],
     ) -> Self {
+        #[cfg(target_os = "linux")]
+        {
+            let _ = EGUI_CTX.set(cc.egui_ctx.clone());
+            watch_clipboard();
+        }
         let default_dir = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
         let mut data_dir = default_dir.clone();
         let settings_file = data_dir.join("clipboard_settings.json");
@@ -2393,7 +2446,8 @@ impl App {
     }
 
     fn toggle_window(&mut self, ctx: &egui::Context) {
-        if !self.window_visible {
+        // At the mouse pointer. Not on Linux: Wayland hides where it is, so KDE places the window.
+        if cfg!(not(target_os = "linux")) && !self.window_visible {
             if let Some(enigo) = &self.enigo {
                 if let Ok((x, y)) = enigo.location() {
                     ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(
@@ -2411,8 +2465,40 @@ impl App {
         }
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(self.window_visible));
         if self.window_visible {
+            // Copying an item minimises the window; bring it back in front with the keyboard in it.
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
             ctx.memory_mut(|m| m.request_focus(egui::Id::new("search")));
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn run_remote(&mut self, ctx: &egui::Context, cmd: &str) {
+        match cmd {
+            "toggle" => {
+                // Open but behind another window, or minimised: bring it to the front instead of hiding it.
+                if self.window_visible && !ctx.input(|i| i.viewport().focused.unwrap_or(false)) {
+                    self.window_visible = false;
+                }
+                self.toggle_window(ctx);
+            }
+            "lock" if self.locked => {
+                // Unlocking asks for the PIN in the window, when there is one.
+                self.window_visible = false;
+                self.toggle_window(ctx);
+            }
+            "lock" => self.lock_now(ctx),
+            _ if self.locked && cmd != "show" => {}
+            "pause" => self.toggle_pause(),
+            "queue" => self.queue_push(),
+            "paste" => self.queue_paste_next(ctx),
+            "kill" => self.kill_switch(ctx),
+            _ => {
+                self.window_visible = false;
+                self.toggle_window(ctx);
+            }
+        }
+        ctx.request_repaint();
     }
 
     fn queue_push(&mut self) {
@@ -4932,10 +5018,15 @@ impl eframe::App for App {
         self.apply_theme(ctx);
 
         #[cfg(target_os = "linux")]
-        if SHOW_REQUESTED.swap(false, Ordering::Relaxed) {
-            self.window_visible = true;
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-            ctx.request_repaint();
+        {
+            // The tray icon's menu lives on GTK's loop, which nothing else runs.
+            while gtk::is_initialized() && gtk::events_pending() {
+                gtk::main_iteration_do(false);
+            }
+            let waiting = COMMANDS.lock().map(|mut c| std::mem::take(&mut *c)).unwrap_or_default();
+            for cmd in waiting {
+                self.run_remote(ctx, &cmd);
+            }
         }
 
         if self.first_frame {
@@ -4949,8 +5040,7 @@ impl eframe::App for App {
                     self.status = Some(format!("Restart cleanup: removed {} unpinned item(s)", removed));
                 }
             }
-            if self.settings.start_hidden {
-                self.window_visible = false;
+            if !self.window_visible {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
             }
         }
@@ -5173,6 +5263,7 @@ impl eframe::App for App {
         }
         if esc {
             if self.filter.is_empty() {
+                self.window_visible = false;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
             } else {
                 self.filter.clear();
@@ -5942,9 +6033,11 @@ fn speak_text(text: &str) {
 #[cfg(unix)]
 fn speak_text(text: &str) {
     let t: String = text.chars().take(500).collect();
-    let _ = std::process::Command::new("espeak-ng")
-        .arg(&t)
+    // Through Linda where Nova OS has it, so the two never talk over each other.
+    let _ = std::process::Command::new("linda-speak")
+        .args(["--", &t])
         .spawn()
+        .or_else(|_| std::process::Command::new("espeak-ng").arg(&t).spawn())
         .or_else(|_| std::process::Command::new("espeak").arg(&t).spawn());
 }
 
@@ -6019,6 +6112,13 @@ fn main() -> eframe::Result<()> {
             .with_inner_size([520.0, 420.0])
             .with_min_inner_size([360.0, 260.0]),
         persistence_path: Some(data_dir.join("egui_state.ron")),
+        // An X11 window, also on Wayland: Wayland has no way to hide a window and show it again.
+        // The clipboard itself is read through Wayland (arboard's wayland-data-control).
+        #[cfg(target_os = "linux")]
+        event_loop_builder: Some(Box::new(|builder| {
+            use winit::platform::x11::EventLoopBuilderExtX11;
+            builder.with_x11();
+        })),
         ..Default::default()
     };
 

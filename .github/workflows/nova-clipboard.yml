@@ -1,0 +1,77 @@
+# Clipboard History (nixos/apps/clipboard-history) built for Ubuntu 26.04, then started and shown once.
+# The Kubuntu ISO build calls this and puts the program in the image.
+name: Clipboard History
+
+on:
+  workflow_call:
+  push:
+    branches: [ 'clipboard-*' ]
+    paths: [ 'nixos/apps/clipboard-history/**', '.github/workflows/nova-clipboard.yml' ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+    timeout-minutes: 45
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates git cargo rustc gcc pkg-config \
+            libgtk-3-dev libxdo-dev libayatana-appindicator3-dev libssl-dev libdbus-1-dev libxkbcommon-dev \
+            libxkbcommon-x11-0 libxcursor1 libxi6 libxrandr2 libgl1 libegl1 libgl1-mesa-dri \
+            xvfb xauth xdotool dbus dbus-x11 libglib2.0-bin >/dev/null
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            nixos/apps/clipboard-history/target
+          key: clipboard-${{ hashFiles('nixos/apps/clipboard-history/**') }}
+          restore-keys: clipboard-
+
+      - name: Build
+        working-directory: nixos/apps/clipboard-history
+        run: |
+          cargo build --release
+          mkdir -p out
+          cp target/release/clipboard-history target/release/ch Cargo.lock out/
+          ldd out/clipboard-history | grep 'not found' && exit 1 || true
+
+      - name: Starts hidden, shows on command, hides again
+        working-directory: nixos/apps/clipboard-history/out
+        run: |
+          cat > try.sh <<'T'
+          set -u
+          app=./clipboard-history
+          shown() { [ -n "$(xdotool search --onlyvisible --name '^Clipboard History$' 2>/dev/null)" ]; }
+          wait_for() { for _ in $(seq 60); do "$@" && return 0; sleep 0.25; done; return 1; }
+          not_shown() { ! shown; }
+          $app --hidden 2>app.log & pid=$!
+          sock="$HOME/.local/share/clipboard-history.sock"
+          wait_for test -S "$sock" || { echo "no socket"; cat app.log; exit 1; }
+          wait_for not_shown; sleep 2
+          shown && { echo "BAD: shown although started hidden"; exit 1; }
+          $app --toggle; wait_for shown || { echo "BAD: --toggle did not show it"; cat app.log; exit 1; }
+          echo "ok: toggle shows it"
+          $app --kill; wait_for not_shown || { echo "BAD: did not hide"; exit 1; }
+          $app; wait_for shown || { echo "BAD: starting it again did not show it"; exit 1; }
+          echo "ok: starting it again shows it"
+          kill -0 $pid || { echo "BAD: it stopped"; cat app.log; exit 1; }
+          kill $pid
+          T
+          export HOME=/root; mkdir -p /root/.local/share
+          xvfb-run -a dbus-run-session -- bash try.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clipboard-history
+          path: nixos/apps/clipboard-history/out
+          retention-days: 7
