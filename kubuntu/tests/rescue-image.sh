@@ -18,7 +18,7 @@ mount --rbind /dev $m/dev; mount --make-rslave $m/dev; mount -t proc proc $m/pro
 rm -f $m/etc/resolv.conf; echo 'nameserver 1.1.1.1' > $m/etc/resolv.conf
 printf '#!/bin/sh\nexit 101\n' > $m/usr/sbin/policy-rc.d; chmod 755 $m/usr/sbin/policy-rc.d
 chroot $m env DEBIAN_FRONTEND=noninteractive sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends \
-  linux-image-virtual systemd-sysv systemd-resolved dbus libpam-systemd btrfs-progs grub-efi-amd64-signed shim-signed grub-common grub2-common \
+  initramfs-tools linux-image-virtual systemd-sysv systemd-resolved dbus libpam-systemd btrfs-progs grub-efi-amd64-signed shim-signed grub-common grub2-common \
   udev kmod python3 curl zstd ca-certificates polkitd' >/dev/null
 rm -f $m/usr/sbin/policy-rc.d
 cp -r --no-preserve=ownership "$src/files/usr/local/lib/nova" $m/usr/local/lib/
@@ -65,4 +65,4 @@ pay 20260106.1 'echo six > /etc/marker'
 chroot $m grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --uefi-secure-boot --no-nvram
 mkdir -p $m/boot/efi/EFI/BOOT; cp $m/boot/efi/EFI/ubuntu/shimx64.efi $m/boot/efi/EFI/BOOT/BOOTX64.EFI; cp $m/boot/efi/EFI/ubuntu/grubx64.efi $m/boot/efi/EFI/BOOT/
 chroot $m update-grub; chroot $m nova-boot-menu
-cat $m/boot/efi/EFI/ubuntu/grub.cfg; ls -l $m/boot
+cat $m/boot/efi/EFI/ubuntu/grub.cfg; ls -l $m/boot; test -s $m/boot/initrd.img
