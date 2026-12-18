@@ -43,11 +43,37 @@ until_ok 60 made; check "menu bar and dock are there" $?; panels
 dolphin & kate & 
 until_ok 60 sh -c "pgrep -x kate && pgrep -x dolphin"; sleep 2; still first
 pointer 960 1150; still dock-pointer; pointer 960 500
+# What has the keyboard in the panels, as Linda would hear it.
+focus() { timeout 30 python3 - <<"PY"
+import gi
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi
+def walk(n, d=0):
+    if n is None or d > 25: return
+    try:
+        if n.get_state_set().contains(Atspi.StateType.FOCUSED) and n.get_name():
+            print(n.get_role_name(), "|", n.get_name(), "|", n.get_description())
+        for i in range(n.get_child_count()): walk(n.get_child_at_index(i), d + 1)
+    except Exception as e: print("error", e)
+root = Atspi.get_desktop(0)
+for i in range(root.get_child_count()):
+    a = root.get_child_at_index(i)
+    if a and "plasmashell" in a.get_name(): walk(a)
+PY
+}
+press() { DISPLAY=:99 xdotool key "$1"; }
+focused() { focus > "$out/focus.txt" 2>&1; cat "$out/focus.txt"; grep -qE -- "$1" "$out/focus.txt"; }
 has() { tree 2>/dev/null > "$out/accessible.txt"; grep -q -- "$1" "$out/accessible.txt"; }
 until_ok 12 has "push button | Dolphin | .*open\|button | Dolphin"; check "the dock says Dolphin is open" $?
 until_ok 12 has "Bin"; check "the Bin is in the dock" $?
 until_ok 12 has "File"; check "the menu bar shows the app's menus" $?
 tree > "$out/accessible.txt"
+press super+t; until_ok 8 focused "Launcher"; check "Win+T goes to the menu bar" $?; cat "$out/focus.txt"
+press Escape; sleep 1
+press super+b; until_ok 8 focused "^(push )?button \\| Dolphin"; check "Win+B goes to the dock" $?; cat "$out/focus.txt"; still dock-keyboard
+press Right; until_ok 8 focused "^(push )?button \\| Kate"; check "Right goes to the next app" $?; cat "$out/focus.txt"
+press Left; press Left; until_ok 8 focused "^(push )?button \\| Bin"; check "Left goes round to the Bin" $?; cat "$out/focus.txt"
+press Escape; sleep 1; focus > "$out/focus.txt"; [ ! -s "$out/focus.txt" ]; check "Escape leaves the dock" $?; cat "$out/focus.txt"
 still desktop; check "picture of the desktop" $?
 convert "$out/desktop.png" -crop 1920x160+0+1040 "$out/dock.png"; convert "$out/desktop.png" -crop 1920x60+0+0 "$out/menu-bar.png"
 # The icon under the pointer reaches above the plate, where there is only wallpaper otherwise.
