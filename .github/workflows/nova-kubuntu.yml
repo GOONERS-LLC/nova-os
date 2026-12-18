@@ -75,7 +75,7 @@ jobs:
       - name: Remaster
         run: |
           mkdir out
-          sudo NOVA_VERSION="$(date -u +%Y%m%d).$GITHUB_RUN_NUMBER" bash kubuntu/remaster.sh kubuntu.iso out/nova-os-kubuntu.iso /mnt/nova-work clipboard settings/nova-settings
+          sudo NOVA_VERSION="$(date -u +%Y%m%d.%H%M)" bash kubuntu/remaster.sh kubuntu.iso out/nova-os-kubuntu.iso /mnt/nova-work clipboard settings/nova-settings
           rm kubuntu.iso
           sudo chown -R "$USER" out
           cd out && sha256sum nova-os-kubuntu.iso | tee nova-os-kubuntu.iso.sha256

@@ -27,7 +27,7 @@ jobs:
       - name: Publish
         run: |
           set -euo pipefail
-          version=$(date -u +%Y%m%d).$GITHUB_RUN_NUMBER
+          version=$(date -u +%Y%m%d.%H%M)
           file=$(ls update/nova-payload-*.tar.zst)
           sum=$(jq -r .sha256 update/release.json); moment=$(jq -r .packages update/release.json)
           echo "$sum  $file" | sha256sum -c -
