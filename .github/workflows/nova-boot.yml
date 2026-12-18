@@ -41,7 +41,7 @@ jobs:
           sha256sum -c nova-os-kubuntu.iso.sha256
           mkdir shots
           # systemd takes the self-test from the virtual machine's settings, so a change to it needs no new ISO.
-          printf "[Service]\nImportCredential=nova.script\nExecStart=\nExecStart=/bin/bash %%d/nova.script\n" > dropin.conf
+          dropin=$(printf "[Service]\nImportCredential=nova.script\nExecStart=\nExecStart=/bin/bash %%d/nova.script\n" | base64 -w0)
           cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
           timeout 45m qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 10240 -machine q35 \
             -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
@@ -50,7 +50,7 @@ jobs:
             -device qemu-xhci -device usb-storage,drive=stick,bootindex=1 \
             -smbios type=11,value=io.systemd.credential:nova.selftest=1 \
             -fw_cfg name=opt/io.systemd.credentials/nova.script,file=kubuntu/files/usr/local/bin/nova-selftest \
-            -fw_cfg name=opt/io.systemd.credentials/systemd.unit-dropin.nova-selftest.service,file=dropin.conf \
+            -smbios "type=11,value=io.systemd.credential.binary:systemd.unit-dropin.nova-selftest.service=$dropin" \
             -device virtio-vga -display none -monitor unix:mon.sock,server,nowait \
             -chardev socket,id=keys,path=keys.sock,server=on,wait=off -mon chardev=keys,mode=readline \
             -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd \
