@@ -1,0 +1,10 @@
+[Unit]
+Description=Nova OS Update
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nova-update --auto
+Nice=15
+IOSchedulingClass=idle

@@ -1,0 +1,33 @@
+#!/bin/bash
+# Writes the Nova OS start menu to the EFI partition, where both versions on the disk share it and an
+# update cannot remove it. GRUB reads \EFI\ubuntu\grub.cfg first, then the theme beside the state file.
+set -euo pipefail
+. /usr/local/lib/nova/system.sh
+supported || { echo "Not a Nova OS installation on Btrfs."; exit 0; }
+efi=/boot/efi/EFI
+findmnt -no UUID /boot/efi > /etc/nova-os/esp-uuid
+set -a; . /etc/default/grub; for f in /etc/default/grub.d/*.cfg; do [ -r "$f" ] && . "$f"; done; set +a
+[ -s "$ENV" ] || env_set nova_pending=0 nova_tries=0 nova_rescued=0
+if [ -d /usr/share/nova-os/grub ]; then mkdir -p $efi/nova/theme; cp -r --no-preserve=all /usr/share/nova-os/grub/. $efi/nova/theme/; fi
+{ /etc/grub.d/09_nova
+  cat <<'G'
+set timeout_style=menu
+set timeout=5
+if [ -f ($nova_esp)/EFI/nova/theme/theme.txt ]; then
+  for f in ($nova_esp)/EFI/nova/theme/*.pf2; do loadfont $f; done
+  set gfxmode=1920x1200,auto
+  set gfxpayload=keep
+  insmod all_video
+  insmod gfxterm
+  insmod png
+  insmod gfxmenu
+  terminal_output gfxterm
+  set theme=($nova_esp)/EFI/nova/theme/theme.txt
+  export theme
+fi
+G
+} > $efi/ubuntu/grub.cfg.nova
+grub-script-check $efi/ubuntu/grub.cfg.nova
+cmp -s $efi/ubuntu/grub.cfg.nova $efi/ubuntu/grub.cfg || { sync -f $efi/ubuntu/grub.cfg.nova; mv $efi/ubuntu/grub.cfg.nova $efi/ubuntu/grub.cfg; }
+rm -f $efi/ubuntu/grub.cfg.nova
+sync -f $efi

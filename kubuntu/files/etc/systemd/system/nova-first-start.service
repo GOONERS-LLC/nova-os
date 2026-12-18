@@ -1,0 +1,13 @@
+[Unit]
+Description=Nova OS: first start of an update
+ConditionPathExists=!/var/lib/nova-os/first-start-done
+RequiresMountsFor=/boot/efi
+Before=NetworkManager.service bluetooth.service display-manager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/nova-first-start
+
+[Install]
+WantedBy=multi-user.target

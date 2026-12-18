@@ -1,0 +1,1 @@
+DPkg::Post-Invoke { "if [ -e /run/nova-os/ready ] && [ -x /usr/local/sbin/nova-update ]; then /usr/local/sbin/nova-update --drop || true; fi"; };

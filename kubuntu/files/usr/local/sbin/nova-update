@@ -1,0 +1,129 @@
+#!/bin/bash
+# Nova OS Update. The update is made in a copy of the system while this one keeps running, and only
+# takes its place when every step worked. It starts at the next restart; the system before it stays on
+# the disk as "Last version that worked".
+#   nova-update            update now (asks for the password)
+#   nova-update --check    only say whether a newer Nova OS is ready
+#   nova-update --auto     the daily timer: only on the charger, and not a version that failed here
+#   nova-update --status   the version, and what the next restart does
+#   nova-update --drop     forget an update that waits for the restart
+# Tests may set NOVA_RELEASE_DIR (root only; pkexec clears it): a folder with release.json and the payload.
+set -euo pipefail
+. /usr/local/lib/nova/system.sh
+mode=${1:-now}
+case "$mode" in now|--check|--auto|--status|--drop) ;; *) die "Unknown option $mode" 2 ;; esac
+if [ "$mode" = --status ]; then
+  say "Nova OS $(version_of /)."
+  if [ -e /run/nova-os/ready ]; then say "Nova OS $(cat /run/nova-os/ready) is installed and starts at the next restart."; fi
+  exit 0
+fi
+[ "$(id -u)" = 0 ] || exec pkexec /usr/local/sbin/nova-update "$@"
+mkdir -p /run/nova-os "$STATE"
+
+exec 9>/run/nova-os/update.lock
+flock -n 9 || die "Nova OS Update is already running." 7
+supported || die "Nova OS can only be updated when it is installed on a Btrfs disk." 3
+tmp=$(mktemp -d /var/tmp/nova-update.XXXXXX)
+next=$TOP/@nova-next
+clean() {
+  set +e
+  if mountpoint -q "$next"; then umount -R "$next" || umount -R -l "$next"; fi
+  [ -d "$next" ] && drop_subvol @nova-next
+  umount_top
+  rm -rf "$tmp"
+}
+trap clean EXIT
+
+if [ "$mode" = --drop ]; then
+  [ -e /run/nova-os/ready ] || { say "No update is waiting."; exit 0; }
+  [ "$(running_subvol)" = @nova-good ] || die "The update has already started."  # its name since the swap
+  mount_top
+  mv "$TOP/@" "$TOP/@nova-failed.drop"; mv "$TOP/@nova-good" "$TOP/@"
+  root_in_fstab "$TOP/@" @
+  env_set nova_pending=0 nova_tries=0
+  btrfs subvolume delete -R "$TOP/@nova-failed.drop" >/dev/null
+  rm -f /run/nova-os/ready
+  say "The waiting update is dropped."; exit 0
+fi
+[ ! -e /run/nova-os/ready ] || { say "Nova OS $(cat /run/nova-os/ready) is already installed. Restart to use it."; exit 0; }
+
+if [ "$mode" = --auto ]; then
+  charger=0 battery=0
+  for ps in /sys/class/power_supply/*; do
+    case "$(cat "$ps/type" 2>/dev/null)" in
+      Mains|USB*) [ "$(cat "$ps/online" 2>/dev/null)" = 1 ] && charger=1 ;;
+      Battery) [ "$(cat "$ps/scope" 2>/dev/null)" = Device ] || battery=1 ;;
+    esac
+  done
+  [ "$charger" = 1 ] || [ "$battery" = 0 ] || { say "On battery: the update waits for the charger."; exit 0; }
+fi
+
+# --- What is the newest tested version? ---
+read -r repo channel < /etc/nova-os/update-source
+fetch() {   # fetch <file> <url>
+  if [ -n "${NOVA_RELEASE_DIR:-}" ]; then cp "$NOVA_RELEASE_DIR/$(basename "$2")" "$1"
+  else curl -fsSL --proto =https --proto-redir =https --retry 3 --connect-timeout 20 -o "$1" "$2"; fi
+}
+say "Checking for a newer Nova OS"
+fetch "$tmp/release.json" "https://github.com/$repo/releases/download/$channel/release.json" ||
+  die "Could not reach the Nova OS updates. Check the internet and try again." 5
+field() { python3 -c 'import json, re, sys
+v = json.load(open(sys.argv[1]))[sys.argv[2]]
+if not re.fullmatch(sys.argv[3], v): sys.exit("bad " + sys.argv[2])
+print(v)' "$tmp/release.json" "$1" "$2"; }
+new=$(field version '[0-9]{8}\.[0-9]+') || die "The update information is damaged." 5
+packages=$(field packages '[0-9]{8}T[0-9]{6}Z') || die "The update information is damaged." 5
+sum=$(field sha256 '[0-9a-f]{64}') || die "The update information is damaged." 5
+old=$(version_of /)
+if [ "$old" != unknown ] && ! dpkg --compare-versions "$new" gt "$old"; then say "Nova OS is up to date."; exit 0; fi
+if [ "$mode" = --check ]; then say "Nova OS $new is ready to install."; exit 0; fi
+if [ "$mode" = --auto ] && grep -qxF "$new" "$STATE/failed-versions" 2>/dev/null; then
+  say "Nova OS $new did not work on this computer. Waiting for a newer one."; exit 0
+fi
+free=$(df --output=avail -B1G / | tail -1)
+[ "$free" -ge 15 ] || die "The update needs 15 GB of free space. $((free)) GB is free." 4
+
+say "Downloading Nova OS $new"
+fetch "$tmp/payload.tar.zst" "https://github.com/$repo/releases/download/nova-$new/nova-payload-$new.tar.zst" || die "The download failed. Try again later." 5
+echo "$sum  $tmp/payload.tar.zst" | sha256sum -c --quiet - || die "The download is damaged. Try again later." 5
+
+# --- Make the update in a copy ---
+say "Installing Nova OS $new. You can keep working."
+mount_top
+drop_subvol @nova-next
+btrfs subvolume snapshot / "$next" >/dev/null
+mount --bind "$next" "$next"; mount --make-private "$next"
+mount -t proc proc "$next/proc"; mount --rbind --make-rslave /sys "$next/sys"; mount --rbind --make-rslave /dev "$next/dev"
+mount -t tmpfs tmpfs "$next/run"
+# The EFI partition is shared by both versions, so the copy gets a stand-in and cannot break starting.
+mount -t tmpfs tmpfs "$next/boot/efi"
+mkdir -p "$next/run/systemd/resolve"
+cp -L /etc/resolv.conf "$next/run/systemd/resolve/stub-resolv.conf"
+rm -rf "$next/var/tmp/nova-payload"; mkdir -p "$next/var/tmp/nova-payload"
+tar --zstd -xf "$tmp/payload.tar.zst" -C "$next/var/tmp/nova-payload" --no-same-owner
+if ! chroot "$next" /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 \
+     NOVA_PACKAGES="$packages" /bin/bash /var/tmp/nova-payload/kubuntu/apply.sh update > "$STATE/update.log" 2>&1; then
+  die "The update could not be installed. Nothing has changed. The details are in $STATE/update.log." 6
+fi
+rm -rf "$next/var/tmp/nova-payload"
+echo "$new" > "$next/etc/nova-os/version"
+rm -f "$next/var/lib/nova-os/first-start-done"
+[ -s "$next/boot/vmlinuz" ] && [ -s "$next/boot/initrd.img" ] || die "The update has no kernel. Nothing has changed." 6
+umount -R "$next"
+
+# --- Swap. Renaming does not disturb the running system, which keeps its files under the new name. ---
+# Order matters if the power goes: GRUB falls back to @nova-good whenever @ is missing.
+root_in_fstab "$next" @
+drop_subvol @nova-failed
+if [ "$(running_subvol)" = @ ]; then
+  drop_subvol @nova-good
+  root_in_fstab "$TOP/@" @nova-good
+  mv "$TOP/@" "$TOP/@nova-good"
+else
+  mv "$TOP/@" "$TOP/@nova-failed"
+fi
+mv "$next" "$TOP/@"
+sync
+env_set nova_pending=1 nova_tries=0 nova_rescued=0
+echo "$new" > /run/nova-os/ready
+say "Nova OS $new is installed. It starts the next time the computer restarts."

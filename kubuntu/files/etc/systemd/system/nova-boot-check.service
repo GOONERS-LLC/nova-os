@@ -1,0 +1,11 @@
+[Unit]
+Description=Nova OS: this version works
+After=display-manager.service
+RequiresMountsFor=/boot/efi
+
+[Service]
+Type=exec
+ExecStart=/usr/local/sbin/nova-boot-check
+
+[Install]
+WantedBy=graphical.target

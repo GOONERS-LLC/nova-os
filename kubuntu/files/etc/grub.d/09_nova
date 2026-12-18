@@ -1,0 +1,53 @@
+#!/bin/bash
+# The Nova OS start menu: Nova OS, Last version that worked, Windows. Starts the last version that
+# worked by itself when a new one was started twice and never got to the desktop.
+set -e
+. /usr/local/lib/nova/system.sh
+[ "$(findmnt -no FSTYPE /)" = btrfs ] || exit 0
+disk=$(findmnt -no UUID /)
+esp=$(findmnt -no UUID /boot/efi 2>/dev/null || true); esp=${esp:-$(cat /etc/nova-os/esp-uuid)}
+options="$GRUB_CMDLINE_LINUX $GRUB_CMDLINE_LINUX_DEFAULT panic=15"
+entry() {   # entry <title> <id> <subvolume> <picture>
+  cat <<G
+menuentry "$1" --class $4 --id $2 {
+  search --no-floppy --fs-uuid --set=root $disk
+  linux /$3/boot/vmlinuz root=UUID=$disk ro rootflags=subvol=$3 $options
+  initrd /$3/boot/initrd.img
+}
+G
+}
+cat <<G
+insmod btrfs
+insmod fat
+insmod part_gpt
+search --no-floppy --fs-uuid --set=nova_esp $esp
+search --no-floppy --fs-uuid --set=nova_disk $disk
+set default=nova
+set fallback=nova-good
+if [ -f (\$nova_esp)/EFI/nova/state.env ]; then
+  load_env --file (\$nova_esp)/EFI/nova/state.env nova_pending nova_tries nova_rescued
+  if [ "\$nova_pending" = 1 ]; then
+    if [ "\$nova_tries" = 0 ]; then set nova_tries=1
+    elif [ "\$nova_tries" = 1 ]; then set nova_tries=2
+    elif [ -f (\$nova_disk)/@nova-good/boot/vmlinuz ]; then set nova_rescued=1; set default=nova-good; fi
+    save_env --file (\$nova_esp)/EFI/nova/state.env nova_tries nova_rescued
+  fi
+fi
+if [ ! -f (\$nova_disk)/@/boot/vmlinuz -a -f (\$nova_disk)/@nova-good/boot/vmlinuz ]; then
+  set nova_rescued=1
+  save_env --file (\$nova_esp)/EFI/nova/state.env nova_rescued
+  set default=nova-good
+fi
+G
+entry "Nova OS" nova @ nixos
+echo "if [ -f (\$nova_disk)/@nova-good/boot/vmlinuz ]; then"
+entry "Last version that worked" nova-good @nova-good oldversion
+echo "fi"
+cat <<G
+if [ -f (\$nova_esp)/EFI/Microsoft/Boot/bootmgfw.efi ]; then
+menuentry "Windows" --class windows --id windows {
+  search --no-floppy --fs-uuid --set=root $esp
+  chainloader /EFI/Microsoft/Boot/bootmgfw.efi
+}
+fi
+G

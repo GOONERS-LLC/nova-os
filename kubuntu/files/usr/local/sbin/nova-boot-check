@@ -1,0 +1,30 @@
+#!/bin/bash
+# Says whether this start worked: the desktop and Linda both running for 30 seconds. GRUB starts the
+# last version that worked when a new one was started twice without getting here.
+set -euo pipefail
+. /usr/local/lib/nova/system.sh
+supported || exit 0
+mkdir -p "$STATE"
+working() {
+  local u; u=$(loginctl list-sessions --no-legend | awk '$2 >= 1000 && $2 < 60000 { print $3; exit }')
+  [ -n "$u" ] && pgrep -u "$u" -x plasmashell >/dev/null &&
+    pgrep -u "$u" -f 'share/linda/(source/)?linda\.py' >/dev/null
+}
+for ((n = 0; n < 30; n += 2)); do working || n=-2; sleep 2; done
+
+if [ "$(running_subvol)" = @nova-good ] && [ ! -e /run/nova-os/ready ] &&
+   { [ "$(env_get nova_rescued)" = 1 ] || [ "$(env_get nova_pending)" = 1 ]; }; then
+  # Rescued, by GRUB or by the owner choosing it in the menu: the last version that worked becomes the system again.
+  mount_top; trap umount_top EXIT
+  version_of "$TOP/@" >> "$STATE/failed-versions"
+  drop_subvol @nova-failed
+  btrfs subvolume snapshot "$TOP/@nova-good" "$TOP/@nova-next" >/dev/null
+  root_in_fstab "$TOP/@nova-next" @
+  [ ! -e "$TOP/@" ] || mv "$TOP/@" "$TOP/@nova-failed"
+  mv "$TOP/@nova-next" "$TOP/@"; sync
+  env_set nova_pending=0 nova_tries=0 nova_rescued=0
+  touch /run/nova-os-rescued
+elif [ "$(running_subvol)" = @ ]; then
+  env_set nova_pending=0 nova_tries=0 nova_rescued=0
+  nova-boot-menu      # only a version that works may change the menu both versions share
+fi
