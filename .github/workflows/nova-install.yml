@@ -60,6 +60,8 @@ jobs:
           bash kubuntu/tests/update-disk.sh /mnt/updates.img clipboard settings/nova-settings
           bash kubuntu/tests/vm.sh installed kubuntu/tests/installed.sh 75m -drive if=virtio,format=raw,readonly=on,file=/mnt/updates.img
           grep -aq "^NOVA-INSTALLED-PASS" installed.log
+      - uses: actions/upload-artifact@v4        # only reached when every step before it passed
+        with: { name: tested-update, path: tested-update, retention-days: 30 }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

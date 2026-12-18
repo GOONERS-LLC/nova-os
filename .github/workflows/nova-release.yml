@@ -1,0 +1,41 @@
+# Publishes a Nova OS update to the computers. It takes the update file from a run whose tests all
+# passed (installed, updated, broken, rescued) and changes nothing in it.
+#   Push a branch named release-<number of that run>.
+name: Release Nova OS
+on:
+  push:
+    branches: [ 'release-*' ]
+concurrency: { group: nova-release, cancel-in-progress: false }
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: The run passed, on this commit
+        run: |
+          run=${GITHUB_REF_NAME#release-}; [[ "$run" =~ ^[0-9]+$ ]]
+          read -r result commit < <(gh api "repos/$GH_REPO/actions/runs/$run" -q '.conclusion + " " + .head_sha')
+          [ "$result" = success ] || { echo "Run $run did not pass: $result"; exit 1; }
+          [ "$commit" = "$GITHUB_SHA" ] || { echo "Run $run tested $commit, this is $GITHUB_SHA"; exit 1; }
+          gh run download "$run" -n tested-update -D update
+      - name: Publish
+        run: |
+          set -euo pipefail
+          version=$(date -u +%Y%m%d).$GITHUB_RUN_NUMBER
+          file=$(ls update/nova-payload-*.tar.zst)
+          sum=$(jq -r .sha256 update/release.json); moment=$(jq -r .packages update/release.json)
+          echo "$sum  $file" | sha256sum -c -
+          mv "$file" "nova-payload-$version.tar.zst"
+          jq -n --arg v "$version" --arg p "$moment" --arg s "$sum" '{version: $v, packages: $p, sha256: $s}' | tee release.json
+          gh release create "nova-$version" "nova-payload-$version.tar.zst" --target "$GITHUB_SHA" --title "Nova OS $version" \
+            --notes "Update for installed Nova OS computers. They fetch it themselves." --latest=false
+          gh release view nova-kubuntu-stable >/dev/null 2>&1 || gh release create nova-kubuntu-stable --target "$GITHUB_SHA" --latest=false \
+            --title "Nova OS updates" --notes "Says which Nova OS is the newest one that passed every test. Computers read release.json."
+          # Last, so a computer never sees a version whose file is not there yet.
+          gh release upload nova-kubuntu-stable release.json --clobber

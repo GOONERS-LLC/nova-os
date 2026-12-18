@@ -6,6 +6,9 @@
 #   nova-desktop reset    make the menu bar, the dock and the wallpaper again
 done="$HOME/.config/nova-os/desktop-made"
 [ "${1:-}" = reset ] && rm -f "$done"
+# An update brings a newer Nova OS add-on for Linda. It is used from the next time Linda starts.
+new=/etc/skel/.config/linda/addons/novaos; mine="$HOME/.config/linda/addons/novaos"
+if [ -d "$mine" ] && [ -d "$new" ] && ! diff -rq -x __pycache__ "$new" "$mine" >/dev/null; then rm -rf "$mine"; cp -r "$new" "$mine"; fi
 [ -e "$done" ] && exit 0
 mkdir -p "$(dirname "$done")"
 shell() { gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript "$1"; }

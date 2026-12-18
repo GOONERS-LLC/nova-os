@@ -15,4 +15,5 @@ for p in one two; do
   printf '{"version": "%s", "packages": "%s", "sha256": "%s"}\n' "$v" "$moment" "$(sha256sum "$t/rel/$n/nova-payload-$v.tar.zst" | cut -d' ' -f1)" > "$t/rel/$n/release.json"
   n=2
 done
+cp -r "$t/rel/1" tested-update       # what a release publishes, when the test passes
 truncate -s 1G "$1"; mkfs.ext4 -q -L NOVAREL -d "$t/rel" "$1"
