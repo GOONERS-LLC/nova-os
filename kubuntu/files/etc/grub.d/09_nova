@@ -23,7 +23,8 @@ insmod part_gpt
 search --no-floppy --fs-uuid --set=nova_esp $esp
 search --no-floppy --fs-uuid --set=nova_disk $disk
 set default=nova
-set fallback=nova-good
+# The second entry, when there is one. GRUB takes only a number here, not a name.
+if [ -f (\$nova_disk)/@nova-good/boot/vmlinuz ]; then set fallback=1; fi
 if [ -f (\$nova_esp)/EFI/nova/state.env ]; then
   load_env --file (\$nova_esp)/EFI/nova/state.env nova_pending nova_tries nova_rescued
   if [ "\$nova_pending" = 1 ]; then
