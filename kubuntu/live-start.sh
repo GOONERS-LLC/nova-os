@@ -25,6 +25,8 @@ set menu_color_normal=white/black
 set menu_color_highlight=black/light-gray
 if [ -f /boot/grub/nova-os/theme.txt ]; then
   for f in /boot/grub/nova-os/*.pf2; do loadfont $f; done
+  # Otherwise the terminal takes the last font, the huge one, and stays in text mode.
+  set gfxterm_font="DejaVu Sans Regular 30"
   set gfxmode=1920x1200,auto
   set gfxpayload=keep
   insmod all_video
