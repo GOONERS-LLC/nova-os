@@ -95,7 +95,7 @@ accel() { as_user gdbus call --session --dest org.kde.kglobalaccel --object-path
 inhibited() { as_user gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
   --method org.freedesktop.DBus.Properties.Get org.freedesktop.Notifications Inhibited | grep -q "$1"; }
 
-n=$(accel /kglobalaccel KGlobalAccel.allComponents | grep -o '/component/nova_[a-z0-9_]*' | sort -u | wc -l)
+n=$(as_user gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel --method org.kde.KGlobalAccel.allComponents | grep -o '/component/nova_[a-z0-9_]*' | sort -u | wc -l)
 say "Nova shortcuts registered: $n of $(ls /usr/share/kglobalaccel/nova-*.desktop | wc -l)"
 [ "$n" = "$(ls /usr/share/kglobalaccel/nova-*.desktop | wc -l)" ]; check "every Nova shortcut is registered" $?
 say "touchpad actions: $(accel /component/kcm_touchpad Component.shortcutNames 2>&1 | cut -c1-200)"
@@ -178,14 +178,16 @@ for i in range(desktop.get_child_count()):
 sys.exit(1)
 PY
 }
-keys meta_l-v
+mark=$(wc -l < "$log"); mark=$((mark + 1)); keys meta_l-v
 pgrep -u "$user" -x clipboard-histo >/dev/null; check "Clipboard History runs from sign-in" $?
-until_ok 10 window_open "clipboard history"; check "Meta+V opens Clipboard History in front" $?
+until_ok 15 heard "search clipboard history"; check "Meta+V opens Clipboard History and Linda reads its search box" $?
 say "Klipper's key: $(grep show-on-mouse-pos "$home/.config/kglobalshortcutsrc")"
 mark=$(wc -l < "$log"); keys tab; sleep 3
 echo "----- spoken in Clipboard History -----" > "$out"; tail -n "+$mark" "$log" | grep -A1 -i speaking | tail -8 > "$out"
-keys esc; sleep 1
-! window_open "clipboard history"; check "Escape closes Clipboard History" $?
+# One press after Escape must show it again: had Escape not hidden it, this press would hide it.
+keys esc; sleep 3; mark=$(wc -l < "$log"); mark=$((mark + 1)); keys meta_l-v
+until_ok 15 heard "search clipboard history"; check "Escape closes Clipboard History, Meta+V opens it again" $?
+keys esc; sleep 2
 # Two copies from another program, one right after the other: both must be kept.
 for w in "first marmalade copy" "second marmalade copy"; do
   as_user gdbus call --session --dest org.kde.klipper --object-path /klipper --method org.kde.klipper.klipper.setClipboardContents "$w" >/dev/null; sleep 1
@@ -209,7 +211,7 @@ for a in "nova-audio:Audio Centre" "nova-soundboard:Soundboard" "nova-soundpad:S
   mark=$(wc -l < "$log"); as_user "${a%%:*}" >/tmp/app.log 2>&1 &
   until_ok 30 window_open "${a##*:}"; r=$?; check "${a%%:*} opens and Linda can read it" $r
   [ $r = 0 ] || tail -n 8 /tmp/app.log > "$out"
-  sleep 2; say "spoken in ${a%%:*}: $(tail -n "+$mark" "$log" | grep -A1 -i speaking | grep "\['" | tr '\n' ' ' | cut -c1-300)"
+  sleep 2; say "spoken in ${a%%:*}: $(tail -n "+$mark" "$log" | grep -i "^speaking" | tr '\n' ' ' | cut -c1-300)"
   pkill -u "$user" -f "/usr/local/bin/${a%%:*}|/opt/${a%%:*}"; sleep 1
 done
 
