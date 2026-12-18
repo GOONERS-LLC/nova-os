@@ -1,7 +1,0 @@
-#!/bin/sh
-# Starts the Kubuntu installer so that Linda can read it. The installer runs as root, and the user's
-# session bus refuses root, so it cannot ask there where the accessibility bus is. Look the address up
-# as the user and hand it over; the accessibility bus itself lets root in.
-addr=$(gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus \
-  --method org.a11y.Bus.GetAddress | sed -E "s/^\('(.*)',\)\$/\1/")
-exec sudo AT_SPI_BUS_ADDRESS="$addr" QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 /usr/bin/calamares-launch-normal

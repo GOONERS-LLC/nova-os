@@ -1,0 +1,28 @@
+#!/bin/bash
+# Installs Nova OS. Asks where in a list that Linda reads, then starts the installer for the rest.
+disks=/usr/local/lib/nova/nova_disks.py
+title="Install Nova OS"
+if [ ! -d /sys/firmware/efi ]; then
+  zenity --error --title="$title" --text="This computer started in the old BIOS mode. Choose UEFI in its start menu, then try again."; exit 1
+fi
+if ! found=$(sudo python3 $disks list 2>/tmp/nova-disks.log); then
+  zenity --error --title="$title" --text="The disks could not be read. The details are in /tmp/nova-disks.log."; exit 1
+fi
+if [ -z "$found" ]; then
+  zenity --error --title="$title" --text="There is no place for Nova OS. It needs 40 GB of free space, or a partition without files. Make one in Windows with Disk Management."; exit 1
+fi
+rows=(); while IFS=$'\t' read -r id text _; do rows+=("$id" "$text"); done <<< "$found"
+while true; do
+  id=$(zenity --list --title="$title" --text="Where should Nova OS go? Windows and your files are not in this list." --width=760 --height=420 \
+    --column=id --column="Place" --hide-column=1 --print-column=1 --ok-label="Next" "${rows[@]}") || exit 0
+  [ -n "$id" ] || continue
+  IFS=$'\t' read -r _ text lost <<< "$(grep -F -- "$id"$'\t' <<< "$found" | head -n 1)"
+  zenity --question --title="$title" --text="Nova OS goes here: $text. $lost The last chance to stop is the Install button at the end." \
+    --ok-label="Use this place" --cancel-label="Back" --width=600 && break
+done
+sudo python3 $disks choose "$id" || { zenity --error --title="$title" --text="The disk has changed. Start the installer again."; exit 1; }
+# The installer runs as root, and the user's session bus refuses root, so it cannot ask there where the
+# accessibility bus is. Look the address up as the user and hand it over; that bus itself lets root in.
+addr=$(gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus \
+  --method org.a11y.Bus.GetAddress | sed -E "s/^\('(.*)',\)\$/\1/")
+exec sudo AT_SPI_BUS_ADDRESS="$addr" QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 /usr/bin/calamares-launch-normal

@@ -54,7 +54,7 @@ fi
 
 # --- Packages ------------------------------------------------------------------------------
 packages nix-bin nix-setup-systemd speech-dispatcher speech-dispatcher-espeak-ng pipewire-bin alsa-utils at-spi2-core \
-  python3-gi gir1.2-atspi-2.0 libglib2.0-bin curl zstd btrfs-progs fonts-inter fonts-dejavu-core kwin-style-aurorae appmenu-gtk3-module \
+  python3-gi gir1.2-atspi-2.0 libglib2.0-bin curl zstd btrfs-progs gdisk parted dosfstools fonts-inter fonts-dejavu-core kwin-style-aurorae appmenu-gtk3-module \
   zenity qpdf wl-clipboard playerctl brightnessctl gh tesseract-ocr tesseract-ocr-eng pulseaudio-utils power-profiles-daemon \
   libnotify-bin pciutils git swh-plugins gstreamer1.0-plugins-base-apps gir1.2-gtk-3.0 file unzip libxdo3 \
   libayatana-appindicator3-1 libgtk-3-0t64 libxkbcommon-x11-0 libxcursor1 libxi6 libxrandr2 libgl1 libegl1
@@ -310,11 +310,12 @@ if [ "$mode" = image ]; then
   # The disk layout that updates and the rescue need, the Nova OS boot menu, and Nova OS pictures.
   cp -r --no-preserve=ownership "$here/live/." /
   cal=/etc/calamares
-  # An encrypted disk cannot be read by the boot menu, so that choice is off.
-  sed -i -E -e 's/^defaultFileSystemType:.*/defaultFileSystemType: "btrfs"/' -e 's/^availableFileSystemTypes:.*/availableFileSystemTypes: ["btrfs"]/' \
-    -e 's/^enableLuksAutomatedPartitioning:.*/enableLuksAutomatedPartitioning: false/' -e 's/kubuntu_2604/nova_os/' "$cal/modules/partition.conf"
-  grep -x 'defaultFileSystemType: "btrfs"' "$cal/modules/partition.conf"
-  grep -x 'enableLuksAutomatedPartitioning: false' "$cal/modules/partition.conf"
+  # The partition page works with a mouse only. nova-install asks instead, and novadisk does its work.
+  chmod 755 /usr/local/bin/nova-install
+  sed -i -e "/^ *- partition$/{x;s/^/x/;/^x$/{x;d};x;s/partition/novadisk/}" -e "s#^modules-search:.*#modules-search: [ local, /usr/local/lib/calamares/modules ]#" "$cal/settings.conf"
+  [ "$(grep -cE "^ *- partition$" "$cal/settings.conf")" = 0 ]; [ "$(grep -cE "^ *- novadisk$" "$cal/settings.conf")" = 1 ]
+  python3 -m py_compile /usr/local/lib/nova/nova_disks.py /usr/local/lib/calamares/modules/novadisk/main.py
+  for c in sgdisk sfdisk partprobe wipefs mkfs.btrfs mkfs.vfat; do command -v $c >/dev/null || { echo "missing: $c"; exit 1; }; done
   sed -i -e 's/^- id: rmcdrom$/- id: nova_boot\n  module: shellprocess\n  config: shellprocess_nova_boot.conf\n&/' \
     -e 's/^\( *\)- shellprocess@rmcdrom$/\1- shellprocess@nova_boot\n&/' "$cal/settings.conf"
   [ "$(grep -c nova_boot "$cal/settings.conf")" = 3 ]

@@ -16,13 +16,16 @@ gtk-update-icon-cache -qf /usr/share/icons/hicolor 2>/dev/null || true
 useradd -m nova
 install -d -o nova -m 700 /run/user/1500
 chown nova /out
+mkdir -p /usr/share/icons/hicolor/scalable/apps; cp /src/nixos/files/icons/*.svg /src/nixos/apps/clipboard-history/clipboard-history.svg /usr/share/icons/hicolor/scalable/apps/ 2>/dev/null || true
+# What a real sign-in (startplasma) does before KWin starts.
+session=(XDG_RUNTIME_DIR=/run/user/1500 HOME=/home/nova XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 XDG_SESSION_TYPE=wayland
+  LANG=C.UTF-8 XDG_MENU_PREFIX=plasma- XDG_CONFIG_DIRS=/home/nova/.config/kdedefaults:/etc/xdg LIBGL_ALWAYS_SOFTWARE=1)
+runuser -u nova -- env "${session[@]}" QT_QPA_PLATFORM=offscreen dbus-run-session -- sh -c "kbuildsycoca6; plasma-apply-lookandfeel -a org.novaos.desktop" > /out/prepare.log 2>&1 || true
 # Plasma is drawn into a window on this virtual screen.
 install -d -m 1777 /tmp/.X11-unix
 runuser -u nova -- Xvfb :99 -screen 0 1920x1200x24 -nolisten tcp > /out/xvfb.log 2>&1 &
 for _ in $(seq 50); do [ -S /tmp/.X11-unix/X99 ] && break; sleep 0.1; done
-runuser -u nova -- env XDG_RUNTIME_DIR=/run/user/1500 HOME=/home/nova QT_QPA_PLATFORM=wayland \
-  XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 XDG_SESSION_TYPE=wayland LANG=C.UTF-8 \
-  QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 LIBGL_ALWAYS_SOFTWARE=1 \
+runuser -u nova -- env "${session[@]}" QT_QPA_PLATFORM=wayland QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 \
   dbus-run-session -- timeout 600 kwin_wayland --x11-display :99 --width 1920 --height 1200 --xwayland --no-lockscreen \
   --exit-with-session "bash /src/kubuntu/tests/look-session.sh" > /out/kwin.log 2>&1 || true
 [ -e /out/PASS ]

@@ -1,0 +1,8 @@
+# Nova OS: prepares the place that nova-install asked about, instead of the installer's partition page,
+# which neither a keyboard nor a screen reader can use.
+---
+type:       "job"
+name:       "novadisk"
+interface:  "python"
+script:     "main.py"
+noconfig:   true

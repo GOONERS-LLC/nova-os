@@ -33,10 +33,7 @@ for i in range(root.get_child_count()):
         walk(a)
 PY
 }
-kbuildsycoca6 >/dev/null 2>&1
-# The session start normally copies the theme's defaults; here that is done by hand.
-plasma-apply-lookandfeel -a org.novaos.desktop; check "the Nova OS look applies" $?
-gdbus call --session --dest org.kde.KWin --object-path /KWin --method org.kde.KWin.reconfigure
+[ "$(kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme)" = __aurorae__svg__NovaOS ]; check "the Nova OS look applies" $?
 plasma; until_ok 60 sh -c 'gdbus introspect --session --dest org.kde.plasmashell --object-path /PlasmaShell | grep -q evaluateScript'
 nova-desktop     # ends with a restart of Plasma through systemd, which is not here
 [ -e "$HOME/.config/nova-os/desktop-made" ]; check "nova-desktop makes the panels" $?
@@ -46,15 +43,14 @@ until_ok 60 made; check "menu bar and dock are there" $?; panels
 dolphin & kate & 
 until_ok 60 sh -c "pgrep -x kate && pgrep -x dolphin"; sleep 2; still first
 pointer 960 1150; still dock-pointer; pointer 960 500
-has() { tree 2>/dev/null | grep -q -- "$1"; }
-until_ok 60 has "push button | Dolphin | .*open\|button | Dolphin"; check "the dock says Dolphin is open" $?
-until_ok 60 has "Bin"; check "the Bin is in the dock" $?
-until_ok 60 has "File"; check "the menu bar shows the app's menus" $?
+has() { tree 2>/dev/null > "$out/accessible.txt"; grep -q -- "$1" "$out/accessible.txt"; }
+until_ok 12 has "push button | Dolphin | .*open\|button | Dolphin"; check "the dock says Dolphin is open" $?
+until_ok 12 has "Bin"; check "the Bin is in the dock" $?
+until_ok 12 has "File"; check "the menu bar shows the app's menus" $?
 tree > "$out/accessible.txt"
 still desktop; check "picture of the desktop" $?
 convert "$out/desktop.png" -crop 1920x160+0+1040 "$out/dock.png"; convert "$out/desktop.png" -crop 1920x60+0+0 "$out/menu-bar.png"
 convert "$out/dock-pointer.png" -crop 1920x200+0+1000 "$out/dock-pointer.png"
 grep -nE 'novaos|aurorae' "$out/plasmashell.log" | grep -iE 'error|undefined|not a type|unavailable|cannot' ; [ $? != 0 ]; check "no errors from the Nova widgets" $?
-kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme
 [ $bad = 0 ] && touch "$out/PASS"
 kill "$pid"; exit 0
