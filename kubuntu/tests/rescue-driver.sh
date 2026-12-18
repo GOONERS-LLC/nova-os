@@ -3,7 +3,7 @@
 . /usr/local/lib/nova/system.sh
 p=$(cat /home/phase 2>/dev/null || echo 0); v=$(version_of /); s=$(running_subvol)
 echo "RESCUE phase $p: version $v in $s, pending=$(env_get nova_pending) tries=$(env_get nova_tries) rescued=$(env_get nova_rescued)"
-fail() { echo "RESCUE-FAIL phase $p: $*"; tail -n 30 $STATE/update.log 2>/dev/null; journalctl -b --no-pager -u nova-boot-check -u nova-first-start -u desk | tail -n 40; systemctl poweroff; exit 1; }
+fail() { echo "RESCUE-FAIL phase $p: $*";  sync; tail -n 30 $STATE/update.log 2>/dev/null; journalctl -b --no-pager -u nova-boot-check -u nova-first-start -u desk | tail -n 40; sync; systemctl poweroff; exit 1; }
 must() { local what=$1; shift; "$@" && echo "ok: $what" || fail "$what"; }
 wait_for() { for _ in $(seq 180); do "$@" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
 is() { [ "$1" = "$2" ]; }

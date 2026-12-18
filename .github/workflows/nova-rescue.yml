@@ -36,9 +36,10 @@ jobs:
             -drive if=virtio,format=raw,file=disk.img,cache=unsafe -nic user,model=virtio -display none -serial file:serial.log || true
           kill $watch 2>/dev/null || true
           # The driver writes to the disk, and the journal of every start is there too.
-          loop=$(sudo losetup -rPf --show disk.img); mkdir -p top; sudo mount -o ro,rescue=nologreplay,subvolid=5 "${loop}p2" top
+          loop=$(sudo losetup -Pf --show disk.img); mkdir -p top; sudo mount -o subvolid=5 "${loop}p2" top
           sudo cat top/@home/driver.log | tee driver.log || true
           for d in top/@*/var/log/journal; do [ -d "$d" ] && sudo journalctl -D "$d" --no-pager -o short-monotonic > "journal-$(echo "$d" | cut -d/ -f2).log"; done
+          sudo sh -c "tail -n 60 top/@*/var/lib/nova-os/update.log; ls -la top; btrfs subvolume list top" > updates.log 2>&1 || true; sudo dmesg | grep -i btrfs | tail -n 20 >> updates.log
           grep -q "^RESCUE-PASS" driver.log || { tail -c 3000 serial.log; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
