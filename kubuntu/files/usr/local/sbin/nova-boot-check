@@ -26,5 +26,8 @@ if [ "$(running_subvol)" = @nova-good ] && [ ! -e /run/nova-os/ready ] &&
   touch /run/nova-os-rescued
 elif [ "$(running_subvol)" = @ ]; then
   env_set nova_pending=0 nova_tries=0 nova_rescued=0
+  if [ -e "$STATE/grub-install-wanted" ]; then
+    grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --uefi-secure-boot && rm -f "$STATE/grub-install-wanted"
+  fi
   nova-boot-menu      # only a version that works may change the menu both versions share
 fi

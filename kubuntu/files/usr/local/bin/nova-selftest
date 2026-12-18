@@ -114,7 +114,7 @@ pkill -u "$user" -f plasma-systemmonitor
 # The dock and the top bar, made at the first sign-in; Plasma restarts once after that.
 panels() { as_user gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript \
   "panels().forEach(function (p) { p.currentConfigGroup = ['Shortcuts']; print(p.location + ' ' + p.readConfig('global') + ' ' + p.widgets().map(function (w) { return w.type; }).join(' ') + '; '); })"; }
-panels_made() { [ -e "$home/.config/nova-os/desktop-made" ] && ! pgrep -u "$user" -f /usr/local/bin/nova-desktop && panels | grep -q 'top Meta+T.*kickoff' && panels | grep -q 'bottom Meta+B.*icontasks'; }
+panels_made() { [ -e "$home/.config/nova-os/desktop-made" ] && ! pgrep -u "$user" -f /usr/local/bin/nova-desktop && panels | grep -q 'top Meta+T.*kickoff' && panels | grep -q "bottom Meta+B.*org.novaos.dock"; }
 until_ok 60 panels_made; check "the dock and the top bar are there" $?
 say "panels: $(panels 2>&1 | cut -c1-400)"
 grep -h 'activate widget' "$home/.config/kglobalshortcutsrc" > "$out"

@@ -1,5 +1,5 @@
 #!/bin/bash
-# The Nova OS start menu: Nova OS, Last version that worked, Windows. Starts the last version that
+# The Nova OS boot menu: Nova OS, Last working (the last version that worked), Windows. Starts the last version that
 # worked by itself when a new one was started twice and never got to the desktop.
 set -e
 . /usr/local/lib/nova/system.sh
@@ -41,7 +41,7 @@ fi
 G
 entry "Nova OS" nova @ nixos
 echo "if [ -f (\$nova_disk)/@nova-good/boot/vmlinuz ]; then"
-entry "Last version that worked" nova-good @nova-good oldversion
+entry "Last working" nova-good @nova-good oldversion
 echo "fi"
 cat <<G
 if [ -f (\$nova_esp)/EFI/Microsoft/Boot/bootmgfw.efi ]; then

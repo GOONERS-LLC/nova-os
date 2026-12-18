@@ -1,12 +1,12 @@
-# Nova OS on Kubuntu: the official Kubuntu 26.04.1 LTS ISO plus Linda, Piper (Alan) and Claude Desktop
-# (kubuntu/remaster.sh), then started from a virtual USB stick with UEFI to check Linda speaks.
-# The ISO is the run's "nova-os-kubuntu" artifact.
+# Nova OS on Kubuntu: the official Kubuntu 26.04.1 LTS ISO made into Nova OS (kubuntu/remaster.sh), then
+# started from a virtual USB stick with UEFI to check Linda speaks. The ISO is the "nova-os-kubuntu" artifact.
+# A push to a branch named iso-<anything> builds that branch.
 name: Nova OS Kubuntu ISO
 
 on:
   workflow_dispatch:
   push:
-    branches: [ kubuntu, kubuntu-next ]
+    branches: [ kubuntu, kubuntu-next, "iso-*" ]
     paths: [ 'kubuntu/**', 'nixos/scripts/**', 'nixos/files/**', 'nixos/apps/nova-audio/**', 'nixos/apps/clipboard-history/**', '.github/workflows/nova-kubuntu.yml' ]
 
 concurrency:
@@ -25,8 +25,11 @@ jobs:
   clipboard:
     uses: ./.github/workflows/nova-clipboard.yml
 
+  settings:
+    uses: ./.github/workflows/nova-settings.yml
+
   iso:
-    needs: clipboard
+    needs: [ clipboard, settings ]
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
@@ -44,18 +47,24 @@ jobs:
           name: clipboard-history
           path: clipboard
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: nova-settings
+          path: settings
+
       - name: Check the scripts
         run: |
           bash -n kubuntu/remaster.sh
-          bash -n kubuntu/customize.sh
-          for f in kubuntu/files/usr/local/bin/*; do bash -n "$f"; done
+          bash -n kubuntu/apply.sh
+          bash -n kubuntu/payload.sh
+          for f in kubuntu/files/usr/local/bin/* kubuntu/files/usr/local/sbin/*; do bash -n "$f"; done
           command -v shellcheck >/dev/null || sudo apt-get install -y -qq shellcheck >/dev/null
           shellcheck -S error -s bash kubuntu/*.sh kubuntu/files/usr/local/bin/*
 
       - name: Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xorriso squashfs-tools
+          sudo apt-get install -y -qq xorriso squashfs-tools cpio
 
       - name: Download Kubuntu
         run: |
@@ -66,7 +75,7 @@ jobs:
       - name: Remaster
         run: |
           mkdir out
-          sudo bash kubuntu/remaster.sh kubuntu.iso out/nova-os-kubuntu.iso /mnt/nova-work
+          sudo NOVA_VERSION="$(date -u +%Y%m%d).$GITHUB_RUN_NUMBER" bash kubuntu/remaster.sh kubuntu.iso out/nova-os-kubuntu.iso /mnt/nova-work clipboard settings/nova-settings
           rm kubuntu.iso
           sudo chown -R "$USER" out
           cd out && sha256sum nova-os-kubuntu.iso | tee nova-os-kubuntu.iso.sha256

@@ -229,7 +229,7 @@ void Settings::addUpdate(Page *p)
     connect(now, &QPushButton::clicked, this, [=] { start({u"nova-update"_s}, now); });
     p->section(u"Last version that worked"_s);
     p->note(u"The version before an update stays on the disk. When a new version was started twice and did not get to the desktop, the computer "
-            "starts the old one by itself. You can also choose it: restart, press Down once in the start menu, then Enter. "
+            "starts the old one by itself. You can also choose it: restart, press Down once in the boot menu, then Enter. "
             "Your files are never changed by this."_s);
 }
 
