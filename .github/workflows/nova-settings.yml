@@ -1,0 +1,22 @@
+# Nova Settings (kubuntu/nova-settings) built for Kubuntu 26.04; every settings page is opened once.
+name: Nova Settings
+on:
+  workflow_call:
+  push:
+    branches: [ kubuntu-nova ]
+    paths: [ 'kubuntu/nova-settings/**', 'kubuntu/tests/settings-container.sh', '.github/workflows/nova-settings.yml' ]
+permissions:
+  contents: read
+jobs:
+  settings:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build it and open every page
+        run: |
+          mkdir out && chmod 777 out
+          docker run --rm --cap-add SYS_NICE --shm-size=1g -v "$PWD:/src:ro" -v "$PWD/out:/out" ubuntu:26.04 bash /src/kubuntu/tests/settings-container.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: nova-settings, path: out, if-no-files-found: ignore }

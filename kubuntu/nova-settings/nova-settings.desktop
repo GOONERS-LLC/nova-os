@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Nova Settings
+GenericName=Settings
+Comment=Every setting of this computer
+Exec=nova-settings
+Icon=preferences-system
+Categories=Qt;KDE;Settings;
+Keywords=settings;preferences;control panel;update;Linda;wifi;sound;display;
+StartupNotify=true
+StartupWMClass=nova-settings
