@@ -18,7 +18,7 @@ install -d -o nova -m 700 /run/user/1500
 chown nova /out
 runuser -u nova -- env XDG_RUNTIME_DIR=/run/user/1500 HOME=/home/nova QT_QPA_PLATFORM=wayland \
   XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 XDG_SESSION_TYPE=wayland LANG=C.UTF-8 \
-  QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 KWIN_COMPOSE=O2 LIBGL_ALWAYS_SOFTWARE=1 \
+  QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 KWIN_COMPOSE=O2 LIBGL_ALWAYS_SOFTWARE=1 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 \
   dbus-run-session -- timeout 600 kwin_wayland --virtual --width 1920 --height 1200 --xwayland --no-lockscreen \
   --exit-with-session "bash /src/kubuntu/tests/look-session.sh" > /out/kwin.log 2>&1 || true
 [ -e /out/PASS ]

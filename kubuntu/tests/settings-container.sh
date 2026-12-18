@@ -24,13 +24,12 @@ kbuildsycoca6 >/dev/null 2>&1
 nova-settings --list > /out/pages.txt 2> /out/list.log
 timeout 420 nova-settings --self-test > /out/self-test.txt 2> /out/self-test.log; echo "exit $?" >> /out/self-test.txt
 nova-settings look 2>/dev/null &
-for _ in $(seq 60); do busctl --user list 2>/dev/null | grep -q nova-settings && break; sleep 0.25; done
-sleep 2     # for the picture only: the window's opening animation
+sleep 5     # for the picture only: the window opens and its animation ends
 spectacle -b -n -f -o /out/settings.png
 for _ in $(seq 60); do [ -s /out/settings.png ] && break; sleep 0.25; done
 S
 runuser -u nova -- env XDG_RUNTIME_DIR=/run/user/1500 HOME=/home/nova USER=nova QT_QPA_PLATFORM=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true \
-  KDE_SESSION_VERSION=6 XDG_SESSION_TYPE=wayland LANG=C.UTF-8 LIBGL_ALWAYS_SOFTWARE=1 dbus-run-session -- timeout 600 kwin_wayland --virtual \
+  KDE_SESSION_VERSION=6 XDG_SESSION_TYPE=wayland LANG=C.UTF-8 LIBGL_ALWAYS_SOFTWARE=1 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 dbus-run-session -- timeout 600 kwin_wayland --virtual \
   --width 1600 --height 1000 --no-lockscreen --exit-with-session "bash /tmp/session.sh" > /out/kwin.log 2>&1 || true
 [ -e /out/self-test.txt ] || { echo "The test desktop did not start"; tail -n 20 /out/kwin.log; exit 1; }
 grep '^BAD' /out/self-test.txt || true

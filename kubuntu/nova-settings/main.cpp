@@ -28,13 +28,13 @@ const QList<Category> &categories()
     static const QList<Category> all = {
         {u"system"_s, u"System"_s, u"computer"_s, u"Display, sound, notifications, power"_s,
          {u"kcm_kscreen"_s, u"kcm_nightlight"_s, u"kcm_nighttime"_s, u"kcm_pulseaudio"_s, u"kcm_soundtheme"_s, u"kcm_notifications"_s,
-          u"kcm_powerdevilprofilesconfig"_s, u"kcm_mobile_power"_s, u"kcm_smserver"_s, u"kcm_kwinxwayland"_s}},
+          u"kcm_powerdevilprofilesconfig"_s, u"kcm_smserver"_s, u"kcm_kwinxwayland"_s}},
         {u"update"_s, u"Nova OS Update"_s, u"system-software-update"_s, u"Updates, and the last version that worked"_s, {}},
         {u"devices"_s, u"Bluetooth and devices"_s, u"preferences-desktop-peripherals"_s, u"Bluetooth, mouse, touchpad, printers"_s,
          {u"kcm_bluetooth"_s, u"kcm_mouse"_s, u"kcm_touchpad"_s, u"kcm_touchscreen"_s, u"kcm_kwintouchscreen"_s, u"kcm_tablet"_s,
           u"kcm_gamecontroller"_s, u"kcm_printer_manager"_s, u"kcm_bolt"_s, u"kcm_device_automounter"_s, u"kcm_solid_actions"_s}},
         {u"network"_s, u"Network and internet"_s, u"preferences-system-network"_s, u"Wi-Fi, wired, VPN, hotspot, firewall"_s,
-         {u"kcm_networkmanagement"_s, u"kcm_mobile_wifi"_s, u"kcm_mobile_wired"_s, u"kcm_mobile_hotspot"_s, u"kcm_cellular_network"_s,
+         {u"kcm_networkmanagement"_s,
           u"kcm_firewall"_s, u"kcm_proxy"_s}},
         {u"look"_s, u"Appearance"_s, u"preferences-desktop-theme"_s, u"Dock, wallpaper, colours, text, window buttons"_s,
          {u"kcm_wallpaper"_s, u"kcm_lookandfeel"_s, u"kcm_colors"_s, u"kcm_fonts"_s, u"kcm_fontinst"_s, u"kcm_icons"_s, u"kcm_cursortheme"_s,
@@ -67,7 +67,11 @@ Settings::Settings()
     for (const QString &where : {u"plasma/kcms/systemsettings"_s, u"plasma/kcms/systemsettings_qwidgets"_s, u"plasma/kcms/kinfocenter"_s}) {
         const auto found = KPluginMetaData::findPlugins(where, [](const KPluginMetaData &m) {
             const auto platforms = m.value(u"X-KDE-OnlyShowOnQtPlatforms"_s, QStringList());
-            return platforms.isEmpty() || platforms.contains(QGuiApplication::platformName());
+            // Pages for phones say so; KDE's own settings app leaves them out on a PC as well.
+            const auto forms = m.formFactors();
+            const bool pc = forms.isEmpty() || forms.contains(u"desktop"_s) || forms.contains(u"all"_s);
+            const bool here = std::any_of(platforms.begin(), platforms.end(), [](const QString &p) { return QGuiApplication::platformName().startsWith(p); });
+            return pc && (platforms.isEmpty() || here);
         });
         for (const auto &m : found) {
             if (!kcms.contains(m.pluginId())) {
