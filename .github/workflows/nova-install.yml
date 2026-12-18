@@ -1,0 +1,60 @@
+# Installs the ISO in a virtual machine, beside a stand-in for Windows, through the installer's own
+# window. The ISO build calls this. For an ISO that is already built: push a branch named
+# install-<number of the run that built it>.
+name: Install test
+on:
+  workflow_call:
+  push:
+    branches: [ 'install-*' ]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: nova-install-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          bash -n kubuntu/tests/install-live.sh; bash -n kubuntu/tests/install-disk.sh
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf socat imagemagick gdisk dosfstools ntfs-3g btrfs-progs >/dev/null
+          df -h / /mnt
+      - id: from
+        run: case "$GITHUB_REF_NAME" in install-*) echo "run=${GITHUB_REF_NAME#install-}" ;; *) echo "run=$GITHUB_RUN_ID" ;; esac >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: nova-os-kubuntu
+          run-id: ${{ steps.from.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Install it beside "Windows"
+        run: |
+          sha256sum -c nova-os-kubuntu.iso.sha256
+          sudo bash kubuntu/tests/install-disk.sh /mnt/disk.img
+          sudo chown "$USER" /mnt/disk.img; sudo chmod 666 /dev/kvm
+          cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
+          bash kubuntu/tests/vm.sh install kubuntu/tests/install-live.sh 60m \
+            -drive if=none,id=stick,format=raw,readonly=on,file=nova-os-kubuntu.iso -device qemu-xhci -device usb-storage,drive=stick,bootindex=1
+          grep -aq '^NOVA-INSTALL-PASS' install.log
+      - name: Windows is untouched, and the disk has the Nova OS layout
+        run: |
+          loop=$(sudo losetup -Prf --show /mnt/disk.img); mkdir -p m; sudo udevadm settle
+          sudo blkid "$loop"p*
+          sudo mount -o ro -t ntfs-3g "${loop}p3" m; grep -x "a file of the owner" m/document.txt; sudo umount m
+          sudo mount -o ro "${loop}p1" m; sudo grep -x "stands in for Windows" m/EFI/Microsoft/Boot/bootmgfw.efi; sudo find m/EFI -type f | head -60
+          sudo grep -E 'menuentry|set default|search' m/EFI/ubuntu/grub.cfg | head -20; sudo umount m
+          sudo mount -o ro "${loop}p4" m && { sudo btrfs subvolume list m; sudo cat m/@/etc/fstab m/@/etc/nova-os/version; sudo umount m; }
+          sudo losetup -d "$loop"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: install-test
+          path: |
+            *.log
+            shots
+          if-no-files-found: ignore
